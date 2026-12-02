@@ -1,5 +1,6 @@
+import WorkspaceSwitcher from './WorkspaceSwitcher'
 import { useEffect, useState } from 'react'
-import { CalendarDays, ChevronDown, ChevronRight, ChevronsUpDown, Command, GripVertical, Moon, PanelLeftClose, Plus, Search, Settings, Sun, Sunrise } from 'lucide-react'
+import { CalendarDays, ChevronDown, ChevronRight, Command, GripVertical, Moon, PanelLeftClose, Plus, Search, Settings, Sun, Sunrise } from 'lucide-react'
 import type { HoldDrag } from '../hooks/useHoldDrag'
 import type { Page, SmartView, Workspace } from '../types'
 
@@ -13,6 +14,8 @@ interface Props {
   selectPage: (id: string) => void
   addPage: (parentId?: string) => void
   addWorkspace: () => void
+  renameWorkspace: (workspace: Workspace) => void
+  deleteWorkspace: (workspace: Workspace) => void
   search: () => void
   settings: () => void
   theme: () => void
@@ -54,7 +57,7 @@ export default function Sidebar(props: Props) {
   }
   return <aside className="sidebar">
     <div className="brand"><img className="brand-mark" src="/favicon.svg" width={33} height={33} alt="" /><strong>fieldwork<span>.</span></strong><button className="icon" title="Collapse sidebar" onClick={props.collapse}><PanelLeftClose size={17} /></button></div>
-    <div className="workspace-select"><span className="workspace-avatar">{props.workspace.name.slice(0, 1).toUpperCase()}</span><select aria-label="Workspace" value={props.workspace.id} onChange={event => event.target.value ? props.selectWorkspace(event.target.value) : props.addWorkspace()}>{props.workspaces.map(workspace => <option value={workspace.id} key={workspace.id}>{workspace.name}</option>)}<option value="">＋ New workspace</option></select><ChevronsUpDown size={14} /></div>
+    <WorkspaceSwitcher workspace={props.workspace} workspaces={props.workspaces} select={props.selectWorkspace} add={props.addWorkspace} rename={props.renameWorkspace} remove={props.deleteWorkspace}/>
     <button className="search-button" onClick={props.search}><Search size={16} /> Search <kbd><Command size={11} /> K</kbd></button>
     <nav aria-label="Project pages" className="page-nav"><div className="smart-links">
       {([{ id: 'today', label: 'Today', Icon: Sunrise }, { id: 'upcoming', label: 'Upcoming', Icon: CalendarDays }] as const).map(({ id, label, Icon }) =>

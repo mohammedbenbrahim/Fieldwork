@@ -9,8 +9,9 @@ export default function CloudSettings({ sync }: { sync: CloudSync }) {
   const [copied, setCopied] = useState('')
   const code = input.trim().toLowerCase()
 
-  return <section>
-    <div className="section-head"><h3>Cloud Sync</h3><span aria-live="polite">{sync.status}</span></div>
+  const accountLinked = isAccountCode(sync.code)
+  const section = <section>
+    <div className="section-head"><h3>{accountLinked ? 'Account sync' : 'Private sync code'}</h3><span aria-live="polite">{sync.status}</span></div>
     {!sync.configured ? <p>Cloud sync needs a Supabase project. Your work is saved on this device.</p> : <>
       {!sync.canSync && <p>Resolve the browser storage warning before syncing.</p>}
       {isAccountCode(sync.code) ? <>
@@ -55,4 +56,8 @@ export default function CloudSettings({ sync }: { sync: CloudSync }) {
       {sync.message && <p role="status">{sync.message}</p>}
     </>}
   </section>
+  return sync.signedIn && !accountLinked
+    ? <details className="legacy-sync"><summary>Advanced / Legacy sync code</summary>{section}</details>
+    : section
+
 }

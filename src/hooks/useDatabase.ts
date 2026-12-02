@@ -32,6 +32,7 @@ export function useDatabase() {
   }, [database, initial])
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = database.theme
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', database.theme === 'dark' ? '#13282b' : '#edf6f4')
   }, [database.theme])
   return { database, setDatabase, warning }
 }

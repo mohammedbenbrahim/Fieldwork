@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type T
 import type { PagePlacement } from '../utils/pageOrder'
 
 export interface DragItem { kind: 'page' | 'task'; id: string; title: string }
-export interface DropTarget { zone: 'page' | 'root' | 'task' | 'lane'; id: string; position: PagePlacement }
+export interface DropTarget { zone: 'page' | 'root' | 'task' | 'lane' | 'date'; id: string; position: PagePlacement }
 interface Point { x: number; y: number }
 interface Gesture {
   item: DragItem
@@ -20,7 +20,7 @@ function hit(point: Point): DropTarget | null {
   if (!node || !zone || !id) return null
   const bounds = node.getBoundingClientRect()
   const fraction = (point.y - bounds.top) / bounds.height
-  const position = zone === 'root' ? 'root' : zone === 'page' && fraction >= .25 && fraction <= .75 ? 'inside' : fraction < .5 ? 'before' : 'after'
+  const position = zone === 'root' ? 'root' : (zone === 'date' || zone === 'page' && fraction >= .25 && fraction <= .75) ? 'inside' : fraction < .5 ? 'before' : 'after'
   return { zone, id, position }
 }
 

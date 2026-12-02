@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { CalendarDays, ChevronRight, Columns3, Download, Ellipsis, FolderOpen, List, Menu, PanelLeft, Plus, Search, Settings, Sunrise, Upload } from 'lucide-react'
+import EmojiPicker from './components/EmojiPicker'
+import PageSubtitle from './components/PageSubtitle'
+import { allTags, tagKey, uniqueTags } from './utils/tags'
 import FocusPill from './components/FocusPill'
 import QuickCapture from './components/QuickCapture'
 import SmartTasks from './components/SmartTasks'
@@ -17,11 +20,15 @@ import Sidebar from './components/Sidebar'
 import TaskDrawer from './components/TaskDrawer'
 import TaskViews from './components/TaskViews'
 import { useDatabase } from './hooks/useDatabase'
-import { statuses, type Database, type Page, type SmartView, type Status, type Task, type View } from './types'
+import { statuses, type Database, type Page, type Priority, type SmartView, type Status, type TagColor, type Task, type View, type Workspace } from './types'
 import { clearDemo, dateKey, id, moveTask, newPage, newTask, parseBackup } from './utils/data'
 
-type Overlay = 'search' | 'settings' | 'account' | 'new-task' | 'new-page' | 'edit-page' | 'new-workspace' | null
+type Overlay = 'search' | 'settings' | 'account' | 'new-task' | 'new-page' | 'edit-page' | 'new-workspace' | 'rename-workspace' | 'delete-workspace' | 'page-icon' | null
 const views = [{ id: 'table', name: 'List', Icon: List }, { id: 'board', name: 'Board', Icon: Columns3 }, { id: 'calendar', name: 'Calendar', Icon: CalendarDays }] as const
+
+const quickFilters = [{ id: 'priority', label: 'High Priority' }, { id: 'overdue', label: 'Overdue' }, { id: 'subtasks', label: 'Subtasks' }] as const
+type QuickFilter = typeof quickFilters[number]['id']
+const emptyTagColors: Record<string, TagColor> = {}
 
 function readSmartView(): SmartView | null {
   const view = new URLSearchParams(location.search).get('smart')
@@ -47,6 +54,9 @@ export default function App() {
   const [taskId, setTaskId] = useState('')
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
+  const [filters, setFilters] = useState<QuickFilter[]>([])
+  const [tagFilter, setTagFilter] = useState('')
+  const [editedWorkspaceId, setEditedWorkspaceId] = useState('')
   const [parent, setParent] = useState<string | null>(null)
   const [draft, setDraft] = useState<{ status: Status; due: string }>({ status: 'To Do', due: '' })
   const [notice, setNotice] = useState('')
@@ -58,7 +68,14 @@ export default function App() {
   const pages = database.pages.filter(page => page.workspaceId === workspace.id)
   const page = pages.find(item => item.id === pageId) ?? pages[0]
   const allTasks = database.tasks.filter(task => task.pageId === page?.id)
-  const tasks = allTasks.filter(task => matches(task.title + ' ' + task.tags.join(' '), query))
+  const tagColors = database.tagColors ?? emptyTagColors
+  const knownTags = useMemo(() => allTags(database.tasks, tagColors), [database.tasks, tagColors])
+  const editedWorkspace = database.workspaces.find(item => item.id === editedWorkspaceId)
+  const tasks = allTasks.filter(task => matches(task.title + ' ' + task.tags.join(' '), query) &&
+    (!filters.includes('priority') || task.priority === 'High' || task.priority === 'Urgent') &&
+    (!filters.includes('overdue') || Boolean(task.due && task.due < day && task.status !== 'Done')) &&
+    (!filters.includes('subtasks') || task.subtasks.length > 0) &&
+    (!tagFilter || task.tags.some(tag => tagKey(tag) === tagKey(tagFilter))))
   const task = database.tasks.find(item => item.id === taskId)
   const schedule = useMemo(() => smartGroups(database.tasks, new Date(day + 'T12:00:00')), [database.tasks, day])
   const smartCounts = { today: schedule.today.length, upcoming: schedule.upcoming.reduce((total, section) => total + section.tasks.length, 0) }
@@ -85,6 +102,7 @@ export default function App() {
       const source = database.tasks.find(task => task.id === item.id)
       if (!source) return false
       if (target.zone === 'page') return target.id !== source.pageId && pages.some(page => page.id === target.id)
+      if (target.zone === 'date') return view === 'calendar' && source.due !== target.id
       if (target.zone === 'lane') return statuses.includes(target.id as Status)
       return target.zone === 'task' && target.id !== source.id && allTasks.some(task => task.id === target.id)
     },
@@ -98,6 +116,8 @@ export default function App() {
       } else if (target.zone === 'page') {
         const destination = pages.find(page => page.id === target.id)
         if (destination) moveToFolder(item.id, destination)
+      } else if (target.zone === 'date') {
+        updateTask(item.id, { due: target.id })
       } else {
         setDatabase(data => {
           const source = data.tasks.find(task => task.id === item.id)
@@ -141,18 +161,36 @@ export default function App() {
 
   useEffect(() => {
     function keyboard(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) setMobileSidebar(false)
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      if (event.defaultPrevented || event.isComposing || event.repeat) return
+      const modal = document.querySelector('dialog[open]')
+      const editing = event.target instanceof Element && Boolean(event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])'))
+      if (event.key === 'Escape' && !modal && !editing) setMobileSidebar(false)
+      if ((event.metaKey || event.ctrlKey) && !event.altKey) {
+        if (event.key.toLowerCase() === 'k') {
+          event.preventDefault()
+          setTaskId('')
+          setFolderTaskId('')
+          setSearch('')
+          setOverlay(current => current === 'search' ? null : 'search')
+        } else if (event.code === 'Backslash' && !modal) {
+          event.preventDefault()
+          if (mobile) setMobileSidebar(open => !open)
+          else setDesktopSidebar(open => !open)
+        }
+        return
+      }
+      if (modal || editing || event.altKey || event.shiftKey) return
+      if (event.key.toLowerCase() === 'c' && database.pages.length) {
         event.preventDefault()
-        setTaskId('')
-        setFolderTaskId('')
-        setSearch('')
-        setOverlay(current => current === 'search' ? null : 'search')
+        addTask()
+      } else if (!smart) {
+        const next = views[Number(event.key) - 1]
+        if (next && /^[123]$/.test(event.key)) { event.preventDefault(); setView(next.id) }
       }
     }
     window.addEventListener('keydown', keyboard)
     return () => window.removeEventListener('keydown', keyboard)
-  }, [])
+  }, [mobile, smart, day, database.pages.length])
 
   useEffect(() => {
     const url = new URL(location.href)
@@ -166,6 +204,11 @@ export default function App() {
   function matches(value: string, filter: string) {
     return value.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase())
   }
+  function resetFilters() {
+    setQuery('')
+    setFilters([])
+    setTagFilter('')
+  }
   function openSmart(view: SmartView) {
     setRevealedTask('')
     setSmart(view)
@@ -177,7 +220,7 @@ export default function App() {
     setSmart(null)
     setWorkspaceId(item.workspaceId)
     setPageId(item.id)
-    setQuery('')
+    resetFilters()
     setOverlay(null)
     setMobileSidebar(false)
   }
@@ -237,14 +280,55 @@ export default function App() {
     setDraft({ status, due })
     setOverlay('new-task')
   }
-  function saveCapture(capture: Capture) {
+  function saveCapture(capture: Capture, tags: string[]) {
     const task = newTask(capture.pageId, capture.title, draft.status)
-    const created = { ...task, due: capture.due, dueTime: capture.dueTime, priority: capture.priority ?? task.priority, recurrence: capture.recurrence }
+    const created = { ...task, tags, due: capture.due, dueTime: capture.dueTime, priority: capture.priority ?? task.priority, recurrence: capture.recurrence }
     const now = new Date()
     setDatabase(data => data.pages.some(page => page.id === created.pageId)
       ? { ...data, tasks: draft.status === 'Done' ? patchTasks([...data.tasks, { ...created, status: 'To Do' }], created.id, { status: 'Done' }, now) : [...data.tasks, created] } : data)
     setQuery('')
     openTask(created)
+  }
+  function saveInline(title: string, status: Status, tags: string[], priority: Priority) {
+    if (!page) return
+    const task = { ...newTask(page.id, title, status), tags, priority }
+    setDatabase(data => data.pages.some(item => item.id === task.pageId)
+      ? { ...data, tasks: [...data.tasks, task] } : data)
+  }
+  function setTaskTag(taskId: string, name: string, color: TagColor) {
+    setDatabase(data => ({
+      ...data,
+      tagColors: { ...data.tagColors, [tagKey(name)]: color },
+      tasks: data.tasks.map(task => task.id === taskId ? { ...task, tags: uniqueTags([...task.tags, name]) } : task),
+    }))
+  }
+  function patchPage(id: string, patch: Pick<Partial<Page>, 'name' | 'emoji' | 'description'>) {
+    setDatabase(data => ({ ...data, pages: data.pages.map(item => item.id === id ? { ...item, ...patch } : item) }))
+  }
+  function selectWorkspace(id: string) {
+    setSmart(null)
+    setWorkspaceId(id)
+    setPageId('')
+    resetFilters()
+    setMobileSidebar(false)
+  }
+  function manageWorkspace(item: Workspace, mode: 'rename-workspace' | 'delete-workspace') {
+    setEditedWorkspaceId(item.id)
+    setOverlay(mode)
+  }
+  function deleteWorkspace() {
+    if (!editedWorkspace || editedWorkspace.demo || database.workspaces.length < 2) return
+    const deletingId = editedWorkspace.id
+    setDatabase(data => {
+      if (data.workspaces.length < 2 || !data.workspaces.some(item => item.id === deletingId && !item.demo)) return data
+      const removedPages = new Set(data.pages.filter(item => item.workspaceId === deletingId).map(item => item.id))
+      return { ...data, workspaces: data.workspaces.filter(item => item.id !== deletingId),
+        pages: data.pages.filter(item => !removedPages.has(item.id)),
+        tasks: data.tasks.filter(item => !removedPages.has(item.pageId)),
+      }
+    })
+    if (workspace.id === deletingId) selectWorkspace(database.workspaces.find(item => item.id !== deletingId)!.id)
+    setOverlay(null)
   }
   function addPage(parentId?: string) {
     setParent(parentId ?? null)
@@ -257,20 +341,20 @@ export default function App() {
     if (!name) return
     if (overlay === 'new-page' || overlay === 'edit-page') {
       const properties = { name, emoji: String(values.get('emoji')).trim() || '📄', description: String(values.get('description')).trim() }
-      if (overlay === 'edit-page' && page) setDatabase(data => ({ ...data, pages: data.pages.map(item => item.id === page.id ? { ...item, ...properties } : item) }))
+      if (overlay === 'edit-page' && page) patchPage(page.id, properties)
       else {
         const created = { ...newPage(workspace.id, name, parent), ...properties }
         setDatabase(data => ({ ...data, pages: [...data.pages, created] }))
         openPage(created)
       }
     }
+    if (overlay === 'rename-workspace' && editedWorkspace && !editedWorkspace.demo) {
+      setDatabase(data => ({ ...data, workspaces: data.workspaces.map(item => item.id === editedWorkspace.id && !item.demo ? { ...item, name } : item) }))
+    }
     if (overlay === 'new-workspace') {
       const workspace = { id: id(), name }
       setDatabase(data => ({ ...data, workspaces: [...data.workspaces, workspace] }))
-      setSmart(null)
-      setWorkspaceId(workspace.id)
-      setPageId('')
-      setQuery('')
+      selectWorkspace(workspace.id)
     }
     setOverlay(null)
   }
@@ -305,7 +389,7 @@ export default function App() {
   return <div className="app">
     {mobile && <button className={'mobile-backdrop' + (sidebar ? ' open' : '')} tabIndex={-1} aria-label="Close navigation" onClick={() => setSidebar(false)} />}
     {(mobile || sidebar) && <div id="workspace-sidebar" className={'sidebar-shell' + (sidebar ? ' open' : '')} inert={mobile && !sidebar}><Sidebar workspaces={database.workspaces} workspace={workspace} pages={pages} pageId={smart ? undefined : page?.id} smart={smart} smartCounts={smartCounts} openSmart={openSmart} dark={database.theme === 'dark'}
-      selectWorkspace={id => { setSmart(null); setWorkspaceId(id); setPageId(''); setQuery('') }} selectPage={id => { const selected = pages.find(item => item.id === id); if (selected) openPage(selected) }}
+      selectWorkspace={selectWorkspace} renameWorkspace={item => manageWorkspace(item, 'rename-workspace')} deleteWorkspace={item => manageWorkspace(item, 'delete-workspace')} selectPage={id => { const selected = pages.find(item => item.id === id); if (selected) openPage(selected) }}
       drag={drag} addPage={addPage} addWorkspace={() => setOverlay('new-workspace')} search={() => { setSearch(''); setOverlay('search') }}
       settings={openSettings}
       theme={() => setDatabase(data => ({ ...data, theme: data.theme === 'dark' ? 'light' : 'dark' }))} collapse={() => setSidebar(false)} /></div>}
@@ -326,16 +410,21 @@ export default function App() {
           </div>
           <SmartTasks view={smart} sections={smartSections} pages={database.pages} open={openTask} complete={task => updateTask(task.id, { status: 'Done' })} folder={openFolderPicker} focus={startFocus} drag={drag} swipe={swipe} />
         </> : page ? <>
-          <div className="project"><button className="project-icon" title="Edit page icon" onClick={() => setOverlay('edit-page')}>{page.emoji}</button>
-            <div className="project-intro"><div><h1>{page.name}</h1>{page.description && <p>{page.description}</p>}</div>
+          <div className="project"><button className="project-icon" title="Edit page icon" onClick={() => setOverlay('page-icon')}>{page.emoji}</button>
+            <div className="project-intro"><div><h1>{page.name}</h1><PageSubtitle key={page.id} description={page.description} save={description => patchPage(page.id, { description })}/></div>
               <div className="progress-summary"><div><span>Project progress</span><strong>{complete}<span> / {allTasks.length}</span></strong></div><progress aria-label="Project progress" value={complete} max={allTasks.length || 1} /></div>
             </div>
           </div>
           <div className="toolbar"><div className="views" aria-label="Task view">{views.map(({ id, name, Icon }) => <button key={id} aria-pressed={view === id} onClick={() => setView(id)}><Icon size={16} />{name}</button>)}</div>
             <div className="toolbar-actions"><label className="filter"><Search size={15} /><input type="search" aria-label="Filter tasks" placeholder="Filter tasks…" value={query} onChange={event => setQuery(event.target.value)} /></label><button className="button primary desktop-add-task" onClick={() => addTask()}><Plus size={17} /> New task</button></div>
           </div>
-          <TaskViews key={page.id} tasks={tasks} view={view} open={openTask} add={addTask} update={updateTask} drag={drag} folder={openFolderPicker} focus={startFocus} swipe={swipe} />
-          <footer className="workspace-meta">{tasks.length} {tasks.length === 1 ? 'task' : 'tasks'} {query.trim() ? 'matching filter' : 'in this project'}</footer>
+          <div className="quick-filters" aria-label="Task filters">{quickFilters.map(({ id, label }) => <button key={id} className="filter-chip" aria-pressed={filters.includes(id)}
+            onClick={() => setFilters(current => current.includes(id) ? current.filter(filter => filter !== id) : [...current, id])}>{label}</button>)}
+            {tagFilter && <button className="filter-chip" aria-pressed="true" aria-label={'Clear tag filter ' + tagFilter} onClick={() => setTagFilter('')}>#{tagFilter} ×</button>}
+          </div>
+          <TaskViews key={page.id} tasks={tasks} view={view} open={openTask} add={addTask} update={updateTask} drag={drag} folder={openFolderPicker} focus={startFocus} swipe={swipe} tagColors={tagColors} knownTags={knownTags}
+            filterTag={tag => setTagFilter(current => tagKey(current) === tagKey(tag) ? '' : tag)} addInline={saveInline} />
+          <footer className="workspace-meta">{tasks.length} {tasks.length === 1 ? 'task' : 'tasks'} {query.trim() || filters.length || tagFilter ? 'matching filters' : 'in this project'}</footer>
         </> : <section className="empty"><FolderOpen size={32} /><h1>{workspace.name}</h1><p>Create a page to start organizing your tasks.</p><button className="button primary" onClick={() => addPage()}><Plus size={17} /> New page</button></section>}
       </div>
       {mobile && <nav className="mobile-tabs" aria-label="Workspace shortcuts">
@@ -346,7 +435,7 @@ export default function App() {
         <button className="mobile-quick-add" aria-label={database.pages.length ? 'New task' : 'New page'} onClick={() => database.pages.length ? addTask() : addPage()}><Plus size={25} /></button>
       </nav>}
     </main>
-    {task && <TaskDrawer key={task.id} task={task} pages={database.pages} workspaces={database.workspaces} move={destination => moveToFolder(task.id, destination)} focus={() => startFocus(task)} close={() => setTaskId('')} update={patch => updateTask(task.id, patch)} remove={() => { setDatabase(data => ({ ...data, tasks: data.tasks.filter(item => item.id !== task.id) })); setTaskId('') }} />}
+    {task && <TaskDrawer key={task.id} task={task} knownTags={knownTags} tagColors={tagColors} addTag={(name, color) => setTaskTag(task.id, name, color)} pages={database.pages} workspaces={database.workspaces} move={destination => moveToFolder(task.id, destination)} focus={() => startFocus(task)} close={() => setTaskId('')} update={patch => updateTask(task.id, patch)} remove={() => { setDatabase(data => ({ ...data, tasks: data.tasks.filter(item => item.id !== task.id) })); setTaskId('') }} />}
     {folderTask && <FolderPicker task={folderTask} workspaces={database.workspaces} pages={database.pages} move={destination => moveToFolder(folderTask.id, destination)} close={() => setFolderTaskId('')} />}
     {focusedTask && focusTimer.timer && <FocusPill title={focusedTask.title} phase={focusTimer.timer.phase} seconds={focusTimer.remaining}
       paused={focusTimer.timer.endsAt === null} toggle={focusTimer.toggle} finish={focusTimer.finish} />}
@@ -391,13 +480,19 @@ export default function App() {
         <div className="flex flex-wrap gap-2">{confirmClear && <button className="button secondary" onClick={() => setConfirmClear(false)}>Cancel</button>}<button className="button danger" disabled={![...database.workspaces, ...database.pages, ...database.tasks].some(item => item.demo)} onClick={() => confirmClear ? replaceDatabase(clearDemo(database), 'Demo data cleared.') : setConfirmClear(true)}>{confirmClear ? 'Confirm removal' : 'Clear Demo Data'}</button></div>
       </section>
     </div></Dialog>}
-    {overlay === 'new-task' && <Dialog title="New task" close={() => setOverlay(null)}>
-      <QuickCapture pages={database.pages} workspaces={database.workspaces} pageId={page?.id ?? database.pages[0]?.id ?? ''} due={draft.due} seed={captureSeed} save={saveCapture} close={() => setOverlay(null)} />
+    {overlay === 'page-icon' && page && <EmojiPicker key={page.id} value={page.emoji} close={() => setOverlay(null)} save={emoji => { patchPage(page.id, { emoji }); setOverlay(null) }} />}
+    {overlay === 'delete-workspace' && editedWorkspace && <Dialog title="Delete workspace" close={() => setOverlay(null)}>
+      <div className="editor"><p>Delete {editedWorkspace.name} and its pages and tasks from this workspace?</p>
+        <div className="dialog-actions"><button className="button secondary" onClick={() => setOverlay(null)}>Cancel</button><button className="button danger" onClick={deleteWorkspace}>Delete workspace</button></div>
+      </div>
     </Dialog>}
-    {overlay && !['search', 'settings', 'account', 'new-task'].includes(overlay) && <Dialog title={editing ? 'Edit page' : overlay === 'new-page' ? 'New page' : 'New workspace'} close={() => setOverlay(null)}>
-      <form className="editor" onSubmit={submit}><label>Name<input name="name" autoFocus required maxLength={150} defaultValue={editing ? page?.name : ''} /></label>
+    {overlay === 'new-task' && <Dialog title="New task" close={() => setOverlay(null)}>
+      <QuickCapture pages={database.pages} workspaces={database.workspaces} pageId={page?.id ?? database.pages[0]?.id ?? ''} due={draft.due} known={knownTags} colors={tagColors} seed={captureSeed} save={saveCapture} close={() => setOverlay(null)} />
+    </Dialog>}
+    {overlay && !['search', 'settings', 'account', 'new-task', 'page-icon', 'delete-workspace'].includes(overlay) && <Dialog title={editing ? 'Edit page' : overlay === 'new-page' ? 'New page' : overlay === 'rename-workspace' ? 'Rename workspace' : 'New workspace'} close={() => setOverlay(null)}>
+      <form className="editor" onSubmit={submit}><label>Name<input name="name" autoFocus required maxLength={150} defaultValue={editing ? page?.name : overlay === 'rename-workspace' ? editedWorkspace?.name : ''} /></label>
         {pageForm && <><label>Emoji<input name="emoji" maxLength={24} defaultValue={editing ? page?.emoji : '📄'} /></label><label>Description<textarea name="description" rows={3} defaultValue={editing ? page?.description : ''} /></label></>}
-        <div className="dialog-actions"><button type="button" className="button secondary" onClick={() => setOverlay(null)}>Cancel</button><button className="button primary">{editing ? 'Save changes' : 'Create'}</button></div>
+        <div className="dialog-actions"><button type="button" className="button secondary" onClick={() => setOverlay(null)}>Cancel</button><button className="button primary">{editing || overlay === 'rename-workspace' ? 'Save changes' : 'Create'}</button></div>
       </form>
     </Dialog>}
   </div>

@@ -1,3 +1,4 @@
+import { validTagColor } from './tags'
 import { priorities, recurrences, statuses, type Database, type Page, type Status, type Task } from '../types'
 
 export const id = () => crypto.randomUUID()
@@ -56,6 +57,10 @@ export function parseBackup(raw: string): Database {
   const data: unknown = JSON.parse(raw)
   if (!record(data) || data.version !== 1 || (data.theme !== 'dark' && data.theme !== 'light') ||
     !rows(data.workspaces) || !rows(data.pages) || !rows(data.tasks)) throw new Error('Choose a valid Fieldwork backup.')
+  if (data.tagColors !== undefined && (!record(data.tagColors) ||
+    !Object.entries(data.tagColors).every(([name, color]) => name.length > 0 && name.length <= 40 && validTagColor(color)))) {
+    throw new Error('The backup contains invalid tag colors.')
+  }
   const { workspaces, pages } = data
   const tasks = data.tasks.map<Record<string, unknown>>(task => ({
     ...task,

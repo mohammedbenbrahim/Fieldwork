@@ -11,4 +11,6 @@ export interface Workspace { id: string; name: string; demo?: boolean }
 export interface Page { id: string; workspaceId: string; parentId: string | null; name: string; emoji: string; description: string; demo?: boolean }
 export interface Subtask { id: string; title: string; done: boolean; parentId?: string }
 export interface Task { id: string; pageId: string; title: string; status: Status; priority: Priority; due: string; dueTime: string; tags: string[]; notes: string; subtasks: Subtask[]; recurrence: Recurrence; focusedMinutes: number; seriesId?: string; generatedNext?: boolean; demo?: boolean }
-export interface Database { version: 1; workspaces: Workspace[]; pages: Page[]; tasks: Task[]; theme: 'dark' | 'light' }
+export const tagColors = ['emerald', 'blue', 'violet', 'amber', 'rose', 'slate'] as const
+export type TagColor = typeof tagColors[number]
+export interface Database { version: 1; workspaces: Workspace[]; pages: Page[]; tasks: Task[]; theme: 'dark' | 'light'; tagColors?: Record<string, TagColor> }
