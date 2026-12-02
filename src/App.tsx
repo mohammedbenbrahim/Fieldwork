@@ -12,7 +12,7 @@ import { useDatabase } from './hooks/useDatabase'
 import type { Database, Page, Status, Task, View } from './types'
 import { clearDemo, id, moveTask, newPage, newTask, parseBackup } from './utils/data'
 
-type Overlay = 'search' | 'settings' | 'new-task' | 'new-page' | 'edit-page' | 'new-workspace' | null
+type Overlay = 'search' | 'settings' | 'account' | 'new-task' | 'new-page' | 'edit-page' | 'new-workspace' | null
 const views = [{ id: 'board', name: 'Board', Icon: Columns3 }, { id: 'table', name: 'Table', Icon: List }, { id: 'calendar', name: 'Calendar', Icon: CalendarDays }] as const
 
 export default function App() {
@@ -27,7 +27,7 @@ export default function App() {
   const [mobileSidebar, setMobileSidebar] = useState(false)
   const sidebar = mobile ? mobileSidebar : desktopSidebar
   const setSidebar = mobile ? setMobileSidebar : setDesktopSidebar
-  const [overlay, setOverlay] = useState<Overlay>(null)
+  const [overlay, setOverlay] = useState<Overlay>(() => new URLSearchParams(location.search).get('account') === '1' ? 'account' : null)
   const [taskId, setTaskId] = useState('')
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
@@ -160,6 +160,7 @@ export default function App() {
       <header className="topbar">{(mobile || !sidebar) && <button className="icon" title="Open sidebar" aria-expanded={sidebar} aria-controls={mobile ? "workspace-sidebar" : undefined} onClick={() => setSidebar(true)}>{mobile ? <Menu size={21} /> : <PanelLeft size={19} />}</button>}
         <div className="breadcrumb"><span>{workspace.name}</span>{page && <><ChevronRight size={14} /><strong>{page.name}</strong></>}</div>
         <span className="sync-status" data-status={sync.status} title={sync.status}>{sync.status}</span>
+        <button className="button secondary" onClick={() => setOverlay('account')}>Account</button>
         {page && <button className="icon" title="Edit page details" onClick={() => setOverlay('edit-page')}><Ellipsis size={21} /></button>}
       </header>
       <div className="content">
@@ -189,6 +190,12 @@ export default function App() {
         </div>
       </form>
     </Dialog>}
+    {overlay === 'account' && <Dialog title="Fieldwork account" close={() => {
+      const url = new URL(location.href)
+      url.searchParams.delete('account')
+      history.replaceState(null, '', url)
+      setOverlay(null)
+    }}><div className="settings"><AccountSettings sync={sync} /><CloudSettings sync={sync} /></div></Dialog>}
     {overlay === 'settings' && <Dialog title="Workspace settings" close={() => setOverlay(null)}><div className="settings">
       <InstallSettings install={install} />
       <AccountSettings sync={sync} />
@@ -203,7 +210,7 @@ export default function App() {
         <div className="flex flex-wrap gap-2">{confirmClear && <button className="button secondary" onClick={() => setConfirmClear(false)}>Cancel</button>}<button className="button danger" disabled={![...database.workspaces, ...database.pages, ...database.tasks].some(item => item.demo)} onClick={() => confirmClear ? replaceDatabase(clearDemo(database), 'Demo data cleared.') : setConfirmClear(true)}>{confirmClear ? 'Confirm removal' : 'Clear Demo Data'}</button></div>
       </section>
     </div></Dialog>}
-    {overlay && !['search', 'settings'].includes(overlay) && <Dialog title={editing ? 'Edit page' : overlay === 'new-page' ? 'New page' : overlay === 'new-workspace' ? 'New workspace' : 'New task'} close={() => setOverlay(null)}>
+    {overlay && !['search', 'settings', 'account'].includes(overlay) && <Dialog title={editing ? 'Edit page' : overlay === 'new-page' ? 'New page' : overlay === 'new-workspace' ? 'New workspace' : 'New task'} close={() => setOverlay(null)}>
       <form className="editor" onSubmit={submit}><label>{overlay === 'new-task' ? 'Task name' : 'Name'}<input name="name" autoFocus required maxLength={150} defaultValue={editing ? page?.name : ''} /></label>
         {pageForm && <><label>Emoji<input name="emoji" maxLength={24} defaultValue={editing ? page?.emoji : '📄'} /></label><label>Description<textarea name="description" rows={3} defaultValue={editing ? page?.description : ''} /></label></>}
         <div className="dialog-actions"><button type="button" className="button secondary" onClick={() => setOverlay(null)}>Cancel</button><button className="button primary">{editing ? 'Save changes' : 'Create'}</button></div>

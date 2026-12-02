@@ -61,7 +61,7 @@ export default function AccountSettings({ sync }: { sync: CloudSync }) {
     }
   }
 
-  if (!supabase) return null
+  if (!supabase) return <section><h3>Account</h3><p>Email sign-in is unavailable on this version of Fieldwork. Your workspace is saved on this device.</p></section>
   return <section>
     <h3>Account</h3>
     {!ready ? <p>Checking sign-in…</p> : user ? <>
