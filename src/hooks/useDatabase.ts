@@ -1,0 +1,32 @@
+import { useEffect, useState } from 'react'
+import { demoData, parseBackup } from '../utils/data'
+
+const storageKey = 'fieldwork-v1'
+function initialize() {
+  try {
+    const raw = localStorage.getItem(storageKey)
+    if (raw) return { database: parseBackup(raw), warning: '' }
+    return { database: demoData(), warning: '' }
+  } catch {
+    return { database: demoData(), warning: 'Saved data could not be loaded. Export a backup before leaving this page.' }
+  }
+}
+
+export function useDatabase() {
+  const [initial] = useState(initialize)
+  const [database, setDatabase] = useState(initial.database)
+  const [warning, setWarning] = useState(initial.warning)
+  useEffect(() => {
+    if (initial.warning && database === initial.database) return
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(database))
+      setWarning('')
+    } catch {
+      setWarning('Browser storage is unavailable or full. Export a backup to keep your changes.')
+    }
+  }, [database, initial])
+  useEffect(() => {
+    document.documentElement.dataset.theme = database.theme
+  }, [database.theme])
+  return { database, setDatabase, warning }
+}
