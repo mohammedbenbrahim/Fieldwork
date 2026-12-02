@@ -1,4 +1,4 @@
-import { priorities, statuses, type Database, type Page, type Status, type Task } from '../types'
+import { priorities, recurrences, statuses, type Database, type Page, type Status, type Task } from '../types'
 
 export const id = () => crypto.randomUUID()
 export function dateKey(date: Date) {
@@ -6,7 +6,7 @@ export function dateKey(date: Date) {
 }
 export const formatDue = (due: string) => new Date(due + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 export const newTask = (pageId: string, title: string, status: Status): Task => ({
-  id: id(), pageId, title, status, priority: 'Medium', due: '', tags: [], notes: '', subtasks: [],
+  id: id(), pageId, title, status, priority: 'Medium', due: '', dueTime: '', tags: [], notes: '', subtasks: [], recurrence: '', focusedMinutes: 0,
 })
 export const newPage = (workspaceId: string, name: string, parentId: string | null = null): Page => ({
   id: id(), workspaceId, name, emoji: '📄', parentId, description: '',
@@ -33,8 +33,8 @@ export function demoData(): Database {
   add('roadmap', 'Audit workspace permissions', 'To Do', 'Low', 'Engineering', 10)
   add('roadmap', 'Build the activity feed', 'In Progress', 'High', 'Engineering', 2, '## Scope\n- Group by day\n- Include task and comment events', ['Define events', 'Connect the feed', 'Add loading states'])
   add('roadmap', 'Refine project templates', 'In Progress', 'Medium', 'Design', 5)
-  add('roadmap', 'Review calendar interactions', 'In Review', 'Urgent', 'Design', 1, 'Check keyboard focus, date picker behavior, and mobile layouts.', ['Test the month grid', 'Review date picker'])
-  add('roadmap', 'Polish release notes', 'In Review', 'Low', 'Content', 3)
+  add('roadmap', 'Review calendar interactions', 'In Progress', 'Urgent', 'Design', 1, 'Check keyboard focus, date picker behavior, and mobile layouts.', ['Test the month grid', 'Review date picker'])
+  add('roadmap', 'Polish release notes', 'In Progress', 'Low', 'Content', 3)
   add('roadmap', 'Ship the navigation refresh', 'Done', 'High', 'Design', -1)
   add('roadmap', 'Set up error monitoring', 'Done', 'Medium', 'Engineering', -3)
   add('design', 'Document button variants', 'In Progress', 'Medium', 'Design', 6)
@@ -56,7 +56,16 @@ export function parseBackup(raw: string): Database {
   const data: unknown = JSON.parse(raw)
   if (!record(data) || data.version !== 1 || (data.theme !== 'dark' && data.theme !== 'light') ||
     !rows(data.workspaces) || !rows(data.pages) || !rows(data.tasks)) throw new Error('Choose a valid Fieldwork backup.')
-  const { workspaces, pages, tasks } = data
+  const { workspaces, pages } = data
+  const tasks = data.tasks.map<Record<string, unknown>>(task => ({
+    ...task,
+    status: task.status === 'In Review' ? 'In Progress' : task.status ?? 'To Do',
+    notes: task.notes ?? '',
+    subtasks: task.subtasks ?? [],
+    dueTime: task.dueTime ?? '',
+    recurrence: task.recurrence ?? '',
+    focusedMinutes: task.focusedMinutes ?? 0,
+  }))
   const workspaceIds = new Set(workspaces.map(workspace => workspace.id))
   const pageMap = new Map(pages.map(page => [page.id, page]))
   if (!workspaces.length || ![workspaces, pages, tasks].every(unique) ||
@@ -68,7 +77,13 @@ export function parseBackup(raw: string): Database {
       statuses.some(status => status === task.status) && priorities.some(priority => priority === task.priority) &&
       string(task.due) && (task.due === '' || validDate(task.due)) &&
       Array.isArray(task.tags) && task.tags.every(string) && string(task.notes) &&
-      rows(task.subtasks) && unique(task.subtasks) && task.subtasks.every(subtask => identity(subtask) && string(subtask.title) && typeof subtask.done === 'boolean'))) {
+      string(task.dueTime) && (task.dueTime === '' || /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(task.dueTime)) &&
+      recurrences.some(rule => rule === task.recurrence) &&
+      typeof task.focusedMinutes === 'number' && Number.isSafeInteger(task.focusedMinutes) && task.focusedMinutes >= 0 &&
+      (task.seriesId === undefined || (string(task.seriesId) && task.seriesId.length > 0)) &&
+      (task.generatedNext === undefined || typeof task.generatedNext === 'boolean') &&
+      rows(task.subtasks) && unique(task.subtasks) && task.subtasks.every(subtask => identity(subtask) && string(subtask.title) && typeof subtask.done === 'boolean' &&
+        (subtask.parentId === undefined || string(subtask.parentId))))) {
     throw new Error('The backup contains invalid workspace records.')
   }
   for (const page of pages) {
@@ -80,7 +95,21 @@ export function parseBackup(raw: string): Database {
       parentId = pageMap.get(parentId)?.parentId ?? null
     }
   }
-  return data as unknown as Database
+  for (const task of tasks) {
+    const subtasks = task.subtasks as Record<string, unknown>[]
+    const byId = new Map(subtasks.map(subtask => [subtask.id, subtask]))
+    for (const subtask of subtasks) {
+      const seen = new Set([subtask.id])
+      let parentId = subtask.parentId
+      while (parentId !== undefined) {
+        const parent = byId.get(parentId)
+        if (!parent || seen.has(parentId)) throw new Error('The backup contains an invalid subtask hierarchy.')
+        seen.add(parentId)
+        parentId = parent.parentId
+      }
+    }
+  }
+  return { ...data, tasks } as unknown as Database
 }
 
 function validDate(value: string) {
@@ -98,11 +127,11 @@ export function clearDemo(data: Database): Database {
   }
 }
 
-export function moveTask(tasks: Task[], taskId: string, status: Status, anchor?: string, after = false) {
+export function moveTask(tasks: Task[], taskId: string, anchor?: string, after = false) {
   const task = tasks.find(item => item.id === taskId)
   if (!task || anchor === taskId) return tasks
   const remaining = tasks.filter(item => item.id !== taskId)
   const index = remaining.findIndex(item => item.id === anchor)
-  remaining.splice(index < 0 ? remaining.length : index + Number(after), 0, { ...task, status })
+  remaining.splice(index < 0 ? remaining.length : index + Number(after), 0, task)
   return remaining
 }

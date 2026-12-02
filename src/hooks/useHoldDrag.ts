@@ -1,0 +1,156 @@
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type TouchEvent as ReactTouchEvent } from 'react'
+import type { PagePlacement } from '../utils/pageOrder'
+
+export interface DragItem { kind: 'page' | 'task'; id: string; title: string }
+export interface DropTarget { zone: 'page' | 'root' | 'task' | 'lane'; id: string; position: PagePlacement }
+interface Point { x: number; y: number }
+interface Gesture {
+  item: DragItem
+  origin: Point
+  point: Point
+  touchId?: number
+  active: boolean
+  timer: number
+}
+
+function hit(point: Point): DropTarget | null {
+  const node = document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>('[data-drop-zone]')
+  const zone = node?.dataset.dropZone as DropTarget['zone'] | undefined
+  const id = node?.dataset.dropId
+  if (!node || !zone || !id) return null
+  const bounds = node.getBoundingClientRect()
+  const fraction = (point.y - bounds.top) / bounds.height
+  const position = zone === 'root' ? 'root' : zone === 'page' && fraction >= .25 && fraction <= .75 ? 'inside' : fraction < .5 ? 'before' : 'after'
+  return { zone, id, position }
+}
+
+export function useHoldDrag(options: {
+  canDrop: (item: DragItem, target: DropTarget) => boolean
+  drop: (item: DragItem, target: DropTarget) => void
+  edge: (item: DragItem, point: Point) => void
+}) {
+  const callbacks = useRef(options)
+  callbacks.current = options
+  const current = useRef<Gesture | null>(null)
+  const suppressClick = useRef(0)
+  const [active, setActive] = useState<{ item: DragItem; point: Point; target: DropTarget | null } | null>(null)
+
+  function paint(gesture: Gesture) {
+    callbacks.current.edge(gesture.item, gesture.point)
+    const target = hit(gesture.point)
+    setActive({ item: gesture.item, point: gesture.point, target: target && callbacks.current.canDrop(gesture.item, target) ? target : null })
+  }
+
+  useEffect(() => {
+    function finish(commit: boolean) {
+      const gesture = current.current
+      if (!gesture) return
+      clearTimeout(gesture.timer)
+      current.current = null
+      if (!gesture.active) return
+      suppressClick.current = performance.now() + 350
+      document.documentElement.classList.remove('hold-dragging')
+      setActive(null)
+      const target = commit ? hit(gesture.point) : null
+      if (target && callbacks.current.canDrop(gesture.item, target)) callbacks.current.drop(gesture.item, target)
+    }
+
+    function move(point: Point, event: Event) {
+      const gesture = current.current
+      if (!gesture) return
+      gesture.point = point
+      if (!gesture.active) {
+        if (Math.hypot(point.x - gesture.origin.x, point.y - gesture.origin.y) > 9) finish(false)
+        return
+      }
+      if (event.cancelable) event.preventDefault()
+      paint(gesture)
+    }
+
+    function mouseMove(event: MouseEvent) {
+      if (current.current?.touchId === undefined) move({ x: event.clientX, y: event.clientY }, event)
+    }
+    function mouseUp(event: MouseEvent) {
+      const gesture = current.current
+      if (!gesture || gesture.touchId !== undefined || event.button !== 0) return
+      gesture.point = { x: event.clientX, y: event.clientY }
+      finish(true)
+    }
+    function trackedTouch(event: TouchEvent) {
+      return Array.from(event.changedTouches).find(touch => touch.identifier === current.current?.touchId)
+    }
+    function touchMove(event: TouchEvent) {
+      const touch = trackedTouch(event)
+      if (touch) move({ x: touch.clientX, y: touch.clientY }, event)
+    }
+    function touchEnd(event: TouchEvent) {
+      const touch = trackedTouch(event)
+      if (!touch || !current.current) return
+      current.current.point = { x: touch.clientX, y: touch.clientY }
+      if (current.current.active && event.cancelable) event.preventDefault()
+      finish(true)
+    }
+    function cancel() { finish(false) }
+    function keydown(event: KeyboardEvent) { if (event.key === 'Escape') cancel() }
+    function context(event: MouseEvent) { if (current.current) event.preventDefault() }
+    function click(event: MouseEvent) {
+      if (event.detail === 0 || performance.now() > suppressClick.current) return
+      suppressClick.current = 0
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    }
+    window.addEventListener('mousemove', mouseMove)
+    window.addEventListener('mouseup', mouseUp)
+    window.addEventListener('touchmove', touchMove, { passive: false })
+    window.addEventListener('touchend', touchEnd, { passive: false })
+    window.addEventListener('touchcancel', cancel)
+    window.addEventListener('blur', cancel)
+    window.addEventListener('keydown', keydown)
+    window.addEventListener('contextmenu', context)
+    window.addEventListener('click', click, true)
+    return () => {
+      if (current.current) clearTimeout(current.current.timer)
+      document.documentElement.classList.remove('hold-dragging')
+      window.removeEventListener('mousemove', mouseMove)
+      window.removeEventListener('mouseup', mouseUp)
+      window.removeEventListener('touchmove', touchMove)
+      window.removeEventListener('touchend', touchEnd)
+      window.removeEventListener('touchcancel', cancel)
+      window.removeEventListener('blur', cancel)
+      window.removeEventListener('keydown', keydown)
+      window.removeEventListener('contextmenu', context)
+      window.removeEventListener('click', click, true)
+    }
+  }, [])
+
+  function start(item: DragItem, point: Point, touchId?: number) {
+    if (current.current) return
+    suppressClick.current = 0
+    const gesture: Gesture = { item, point, origin: point, touchId, active: false, timer: 0 }
+    gesture.timer = window.setTimeout(() => {
+      if (current.current !== gesture) return
+      gesture.active = true
+      document.documentElement.classList.add('hold-dragging')
+      window.getSelection()?.removeAllRanges()
+      paint(gesture)
+    }, touchId === undefined ? 150 : 250)
+    current.current = gesture
+  }
+
+  function source(item: DragItem) {
+    function excluded(target: EventTarget | null) {
+      return target instanceof Element && Boolean(target.closest('input, select, textarea, [data-no-drag]'))
+    }
+    return {
+      onMouseDown: (event: ReactMouseEvent) => {
+        if (event.button === 0 && !excluded(event.target)) start(item, { x: event.clientX, y: event.clientY })
+      },
+      onTouchStart: (event: ReactTouchEvent) => {
+        const touch = event.changedTouches[0]
+        if (event.touches.length === 1 && touch && !excluded(event.target)) start(item, { x: touch.clientX, y: touch.clientY }, touch.identifier)
+      },
+    }
+  }
+  return { active, source }
+}
+export type HoldDrag = ReturnType<typeof useHoldDrag>

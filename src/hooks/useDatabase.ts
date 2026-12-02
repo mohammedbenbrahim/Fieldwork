@@ -1,5 +1,5 @@
 import type { Database } from '../types'
-import { useEffect, useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { demoData, parseBackup } from '../utils/data'
 
 const storageKey = 'fieldwork-v1'
@@ -21,7 +21,7 @@ export function useDatabase() {
   const [initial] = useState(initialize)
   const [database, setDatabase] = useState(initial.database)
   const [warning, setWarning] = useState(initial.warning)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (initial.warning && database === initial.database) return
     try {
       saveLocalDatabase(database)
@@ -30,7 +30,7 @@ export function useDatabase() {
       setWarning('Browser storage is unavailable or full. Export a backup to keep your changes.')
     }
   }, [database, initial])
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.dataset.theme = database.theme
   }, [database.theme])
   return { database, setDatabase, warning }

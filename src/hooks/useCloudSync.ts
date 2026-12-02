@@ -16,6 +16,14 @@ function readPairing(): Pairing | null {
   }
 }
 
+// JSONB may reorder object keys, so compare canonical data when checking a retried write.
+function canonicalSnapshot(database: Database) {
+  return JSON.stringify(database, (_key, value: unknown) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
+      : value)
+}
+
 export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateAction<Database>>, canSync: boolean) {
   const [storedPairing] = useState(readPairing)
   const pairing = useRef(storedPairing)
@@ -27,6 +35,9 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
   const [busy, setBusy] = useState(false)
   const [updating, setUpdating] = useState(false)
   const running = useRef(false)
+  const retryQueued = useRef(false)
+  const retry = useRef<() => void>(() => {})
+  const acknowledged = useRef<Database | null>(null)
   const [message, setMessage] = useState('')
   const [conflict, setConflict] = useState<Snapshot | null>(null)
   const pendingConflict = useRef<Snapshot | null>(null)
@@ -71,6 +82,10 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
       running.current = false
       setBusy(false)
       setUpdating(false)
+      if (retryQueued.current) {
+        retryQueued.current = false
+        queueMicrotask(() => retry.current())
+      }
     }
   }, [])
 
@@ -82,6 +97,7 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
     }
     saveLocalDatabase(remote.database)
     latest.current = remote.database
+    acknowledged.current = remote.database
     setPairing({ code: secret, revision: remote.revision, baseline })
     setDatabase(current => current === expected ? remote.database : current)
     showConflict(null)
@@ -91,6 +107,10 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
     const linked = pairing.current
     if (!cloudConfigured || !linked || !allowed.current || !navigator.onLine || pendingConflict.current) return
     if (isAccountCode(linked.code) && linked.code !== signedInAccount) return
+    if (running.current) {
+      retryQueued.current = true
+      return
+    }
     void run(async () => {
       const current = latest.current
       const baseline = await fingerprint(current)
@@ -104,11 +124,17 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
         setUpdating(true)
         const response = await syncWorkspace(linked.code, 'write', current, linked.revision)
         if (response) {
+          acknowledged.current = current
           setPairing({ ...linked, baseline, revision: response.revision })
           return
         }
         const remote = await syncWorkspace(linked.code, 'read')
         if (!remote) throw new Error('The paired cloud workspace is missing. Disconnect to create a new code.')
+        if (canonicalSnapshot(remote.database) === canonicalSnapshot(current)) {
+          acknowledged.current = current
+          setPairing({ ...linked, baseline, revision: remote.revision })
+          return
+        }
         showConflict(remote)
         return
       }
@@ -116,15 +142,18 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
       if (!remote) throw new Error('The paired cloud workspace is missing. Disconnect to create a new code.')
       if (latest.current === current && remote.revision !== linked.revision) {
         await acceptSnapshot(linked.code, remote, current)
+      } else if (remote.revision === linked.revision) {
+        acknowledged.current = current
       }
     })
   }, [run, acceptSnapshot, signedInAccount])
+  retry.current = reconcile
 
   useEffect(() => {
     if (!code || conflict || !canSync || !cloudConfigured) return
     const timeout = window.setTimeout(reconcile, 800)
     return () => window.clearTimeout(timeout)
-  }, [database, code, conflict, canSync, reconcile]) // Polling retries work skipped during an in-flight request.
+  }, [database, code, conflict, canSync, reconcile])
 
   useEffect(() => {
     function refresh() {
@@ -163,6 +192,7 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
         const baseline = await fingerprint(current)
         const remote = await syncWorkspace(nextCode, 'create', current)
         if (!remote) throw new Error('Could not generate a unique sync code. Try again.')
+        acknowledged.current = current
         setPairing({ code: nextCode, revision: remote.revision, baseline })
       }
     })
@@ -183,6 +213,7 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
       }
       const created = await syncWorkspace(code, 'create', current)
       if (!created) throw new Error('Another device started syncing. Try again to review its workspace.')
+      acknowledged.current = current
       setPairing({ code, revision: created.revision, baseline })
     })
   }
@@ -201,6 +232,7 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
       const baseline = await fingerprint(current)
       const response = await syncWorkspace(linked.code, 'write', current, remote.revision)
       if (response) {
+        acknowledged.current = current
         setPairing({ ...linked, baseline, revision: response.revision })
         showConflict(null)
         return
@@ -215,16 +247,20 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
   function disconnect() {
     showConflict(null)
     setPairing(null)
+    acknowledged.current = null
     setMessage('')
     setSynced(false)
   }
 
   const accountNeedsSignIn = isAccountCode(code) && code !== signedInAccount
-  const status = accountNeedsSignIn ? 'Offline / Local Only'
+  const lastSaved = acknowledged.current
+  const status = !canSync ? 'Storage unavailable'
+    : !online ? 'Offline · Saved locally'
+    : accountNeedsSignIn ? 'Offline · Saved locally'
     : conflict ? 'Review sync conflict'
-    : !cloudConfigured || !online || !canSync ? 'Offline / Local Only'
     : updating || (busy && !synced) ? 'Syncing…'
-    : code && synced ? 'Synced ✓' : 'Offline / Local Only'
+    : !cloudConfigured || !code || !synced ? 'Offline · Saved locally'
+    : lastSaved !== database ? 'Syncing…' : 'Synced'
   return { code, busy, message, conflict: accountNeedsSignIn ? null : conflict, status, pair, connectAccount, resolve, disconnect, configured: cloudConfigured, canSync }
 }
 

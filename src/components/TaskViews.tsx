@@ -1,13 +1,15 @@
-import { useState, type DragEvent } from 'react'
-import { CalendarDays, Check, ChevronLeft, ChevronRight, CircleCheck, GripVertical, Plus, SignalHigh } from 'lucide-react'
+import { useState } from 'react'
+import SwipeTask, { type TaskActions } from './SwipeTask'
+import { CalendarDays, Check, ChevronLeft, ChevronRight, CircleCheck, FolderInput, GripVertical, Play, Plus, SignalHigh } from 'lucide-react'
 import { priorities, statuses, type Status, type Task, type View } from '../types'
+import type { HoldDrag } from '../hooks/useHoldDrag'
 import { dateKey, formatDue } from '../utils/data'
 
-export const statusClass = (status: Status) => ['todo', 'progress', 'review', 'done'][statuses.indexOf(status)]
+export const statusClass = (status: Status) => ['todo', 'progress', 'done'][statuses.indexOf(status)]
 export const tagClass = (tag: string) => ['Design', 'Engineering', 'Research', 'Content'].includes(tag) ? tag.toLowerCase() : 'generic'
 export const getTags = (input: string) => [...new Set(input.split(',').map(tag => tag.trim()).filter(Boolean))]
 export function Tags({ tags }: { tags: string[] }) {
-  return <div className="tags">{tags.map(tag => <span className={'tag ' + tagClass(tag)} key={tag}>{tag}</span>)}</div>
+  return <div className="tags">{tags.map(tag => <span className={'tag tag-' + tagClass(tag)} key={tag}><span className="pill-label" title={tag}>{tag}</span></span>)}</div>
 }
 
 interface Props {
@@ -16,57 +18,54 @@ interface Props {
   open: (task: Task) => void
   add: (status?: Status, due?: string) => void
   update: (id: string, patch: Partial<Task>) => void
-  move: (id: string, status: Status, anchor?: string, after?: boolean) => void
+  drag: HoldDrag
+  folder: (task: Task) => void
+  focus: (task: Task) => void
+  swipe: TaskActions
 }
-export default function TaskViews({ tasks, view, open, add, update, move }: Props) {
-  const [drag, setDrag] = useState('')
-  const [target, setTarget] = useState('')
+export default function TaskViews({ tasks, view, open, add, update, drag, folder, focus, swipe }: Props) {
   const [month, setMonth] = useState(() => new Date())
-  function drop(event: DragEvent, status: Status, anchor?: string) {
-    event.preventDefault()
-    event.stopPropagation()
-    const dragged = event.dataTransfer.getData('text/plain')
-    const bounds = event.currentTarget.getBoundingClientRect()
-    if (tasks.some(task => task.id === dragged)) move(dragged, status, anchor, event.clientY > bounds.top + bounds.height / 2)
-    setDrag('')
-    setTarget('')
-  }
-  function dragSource(task: Task) {
+  const target = drag.active?.target
+  function taskDrag(task: Task) {
     return {
-      draggable: true,
-      onDragStart: (event: DragEvent) => {
-        event.dataTransfer.effectAllowed = 'move'
-        event.dataTransfer.setData('text/plain', task.id)
-        setDrag(task.id)
-      },
-      onDragEnd: () => { setDrag(''); setTarget('') },
+      'data-drop-id': task.id,
+      'data-drop-zone': 'task',
+      'data-drop-position': target?.zone === 'task' && target.id === task.id ? target.position : undefined,
+      'data-drag-source': drag.active?.item.kind === 'task' && drag.active.item.id === task.id || undefined,
+      ...drag.source({ kind: 'task', id: task.id, title: task.title }),
     }
   }
-  function dragTarget(status: Status, key: string, anchor?: string) {
-    return {
-      onDragOver: (event: DragEvent) => {
-        if (!drag || drag === anchor) return
-        event.preventDefault()
-        event.stopPropagation()
-        event.dataTransfer.dropEffect = 'move'
-        setTarget(key)
-      },
-      onDrop: (event: DragEvent) => drop(event, status, anchor),
-    }
+
+  function completion(task: Task) {
+    return <label className="task-completion" data-no-drag>
+      <input type="checkbox" checked={task.status === 'Done'} aria-label={'Complete ' + task.title}
+        onChange={event => update(task.id, { status: event.target.checked ? 'Done' : 'To Do' })} />
+      <span aria-hidden="true"><Check size={13} /></span>
+    </label>
   }
+  function focusButton(task: Task) {
+    return <button className="button secondary focus-shortcut" data-no-drag aria-label={'Start focus on ' + task.title} onClick={() => focus(task)}><Play size={13}/> 25m</button>
+  }
+  function moveButton(task: Task) {
+    return <button className="icon task-folder" data-no-drag title="Move to folder" aria-label={'Move ' + task.title + ' to folder'} onClick={() => folder(task)}><FolderInput size={17} /></button>
+  }
+
   if (view === 'board') return <div className="board">{statuses.map(status => {
     const cards = tasks.filter(task => task.status === status)
-    return <section className={'lane ' + (target === status ? 'drop-target' : '')} key={status} aria-label={status} {...dragTarget(status, status)}>
-      <header className="lane-header"><h2 className={'status-pill ' + statusClass(status)}><span className={'status-dot ' + statusClass(status)} />{status}</h2><span className="count">{cards.length}</span><button className="icon lane-plus" title={'Add task in ' + status} onClick={() => add(status)}><Plus size={16} /></button></header>
+    return <section className={'lane ' + (target?.zone === 'lane' && target.id === status ? 'drop-target' : '')} key={status} aria-label={status} data-drop-zone="lane" data-drop-id={status}>
+      <header className="lane-header"><h2 className={'status-pill ' + statusClass(status)}><span className={'status-dot ' + statusClass(status)} />{status}</h2><span className="count">{cards.length}</span><button className="icon lane-plus" data-no-drag title={'Add task in ' + status} onClick={() => add(status)}><Plus size={16} /></button></header>
       <div className="cards">{cards.map(task => {
         const done = task.subtasks.filter(subtask => subtask.done).length
-        return <article key={task.id} className={'task-card ' + (task.status === 'Done' ? 'is-complete ' : '') + (drag === task.id ? 'dragging ' : '') + (target === task.id ? 'drop-target' : '')} {...dragSource(task)} {...dragTarget(status, task.id, task.id)}>
-          <button className="card-title" onClick={() => open(task)}>{task.title}</button>
+        return <article key={task.id} className={'task-card' + (task.status === 'Done' ? ' is-complete' : '')} {...taskDrag(task)}>
+          <SwipeTask task={task} actions={swipe}>
+          <div className="task-heading">{completion(task)}<button className="card-title" onClick={() => open(task)}>{task.title}</button>{moveButton(task)}</div>
           <Tags tags={task.tags} />
           <footer className="card-meta"><span className={'priority ' + task.priority.toLowerCase()}><SignalHigh size={14} />{task.priority}</span>
-            {task.due && <span className="date-badge"><CalendarDays size={13} />{formatDue(task.due)}</span>}
+            {task.due && <span className="date-badge"><CalendarDays size={13} />{formatDue(task.due)}{task.dueTime && ' · ' + task.dueTime}</span>}
             {!!task.subtasks.length && <span title="Checklist progress"><CircleCheck size={13} />{done}/{task.subtasks.length}</span>}
+            {focusButton(task)}
           </footer>
+          </SwipeTask>
         </article>
       })}</div>
       <button className="add-lane" onClick={() => add(status)}><Plus size={15} /> Add task</button>
@@ -74,9 +73,9 @@ export default function TaskViews({ tasks, view, open, add, update, move }: Prop
   })}</div>
 
   if (view === 'table') return <div className="table-scroll"><table><thead><tr><th aria-label="Reorder" /><th>Task name</th><th>Status</th><th>Priority</th><th>Due date</th><th>Tags</th></tr></thead>
-    <tbody>{tasks.map(task => <tr key={task.id} className={target === task.id ? 'drop-target' : ''} {...dragTarget(tasks.find(item => item.id === drag)?.status ?? task.status, task.id, task.id)}>
-      <td><span className="grip" title="Drag to reorder" {...dragSource(task)}><GripVertical size={17} /></span></td>
-      <td><button className="card-title" onClick={() => open(task)}>{task.title}</button></td>
+    <tbody>{tasks.map(task => <tr key={task.id} {...taskDrag(task)}>
+      <td><span className="grip" title="Hold to reorder"><GripVertical size={17} /></span></td>
+      <td><SwipeTask task={task} actions={swipe}><div className="task-heading">{completion(task)}<button className="card-title" onClick={() => open(task)}>{task.title}</button>{moveButton(task)}</div><div className="table-focus">{focusButton(task)}{task.subtasks.length > 0 && <span>{task.subtasks.filter(item => item.done).length}/{task.subtasks.length} subtasks</span>}</div></SwipeTask></td>
       <td data-label="Status"><select className={'status-select ' + statusClass(task.status)} aria-label={'Status for ' + task.title} value={task.status} onChange={event => update(task.id, { status: event.target.value as Status })}>{statuses.map(status => <option key={status}>{status}</option>)}</select></td>
       <td data-label="Priority"><select aria-label={'Priority for ' + task.title} value={task.priority} onChange={event => update(task.id, { priority: event.target.value as Task['priority'] })}>{priorities.map(priority => <option key={priority}>{priority}</option>)}</select></td>
       <td data-label="Due date"><input aria-label={'Due date for ' + task.title} type="date" value={task.due} onChange={event => update(task.id, { due: event.target.value })} /></td>
