@@ -50,3 +50,4 @@ On supported Chromium browsers, open Settings and choose **Install App** when of
 4. Keep the code private. Anyone holding it can read and update the paired workspace. Disconnecting a device keeps its local data and does not revoke the shared code. To stop sharing an old code, disconnect and generate a new one, pair your devices again, then remove the prior row from Supabase as the project owner.
 
 Local editing works without Supabase or an internet connection. Linked devices push after a short debounce and check for updates every four seconds while visible, on focus, and when back online. When two devices edit the same saved revision, sync pauses and offers a choice between the two snapshots. Export JSON to preserve the local version before choosing if you need both.
+# Fieldwork
