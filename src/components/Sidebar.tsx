@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown, ChevronRight, ChevronsUpDown, Command, Layers3, Moon, PanelLeftClose, Plus, Search, Settings, Sun } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronsUpDown, Command, Moon, PanelLeftClose, Plus, Search, Settings, Sun } from 'lucide-react'
 import type { Page, Workspace } from '../types'
 
 interface Props {
@@ -35,7 +35,7 @@ export default function Sidebar(props: Props) {
     })
   }
   return <aside className="sidebar">
-    <div className="brand"><div className="brand-mark"><Layers3 size={20} strokeWidth={2.2} /></div><strong>fieldwork<span>.</span></strong><button className="icon" title="Collapse sidebar" onClick={props.collapse}><PanelLeftClose size={17} /></button></div>
+    <div className="brand"><img className="brand-mark" src="/favicon.svg" width={33} height={33} alt="" /><strong>fieldwork<span>.</span></strong><button className="icon" title="Collapse sidebar" onClick={props.collapse}><PanelLeftClose size={17} /></button></div>
     <div className="workspace-select"><span className="workspace-avatar">{props.workspace.name.slice(0, 1).toUpperCase()}</span><select aria-label="Workspace" value={props.workspace.id} onChange={event => event.target.value ? props.selectWorkspace(event.target.value) : props.addWorkspace()}>{props.workspaces.map(workspace => <option value={workspace.id} key={workspace.id}>{workspace.name}</option>)}<option value="">＋ New workspace</option></select><ChevronsUpDown size={14} /></div>
     <button className="search-button" onClick={props.search}><Search size={16} /> Search <kbd><Command size={11} /> K</kbd></button>
     <nav aria-label="Project pages" className="page-nav"><div className="nav-heading"><span>Pages</span><button className="icon" title="New page" onClick={() => props.addPage()}><Plus size={16} /></button></div>{tree(null, 0)}</nav>

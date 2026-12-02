@@ -31,3 +31,22 @@ The Vite build outputs to `dist`. The included Vercel configuration routes direc
 - `src/types` defines the persisted schema.
 - `src/hooks/useDatabase.ts` owns browser persistence and theme application.
 - `src/utils/data.ts` defines demo data, backup validation, and task ordering.
+
+## Install Fieldwork
+
+On supported Chromium browsers, open Settings and choose **Install App** when offered. On iPhone or iPad, open Fieldwork in Safari, tap **Share**, and choose **Add to Home Screen**. Visit the app online once so its service worker can cache the app for offline use. Use the production site or `npm run build && npm run preview` to test installation and offline loading.
+
+## Enable optional Supabase sync
+
+1. Create a Supabase project and run the complete `supabase-schema.sql` in its SQL Editor as the project owner. Keep its Data API enabled.
+2. In Vercel, open **Fieldwork → Settings → Environment Variables** and add these to **Production**. For local testing, add the same settings to an ignored `.env.local` file and restart Vite.
+
+   | Variable | Value |
+   | --- | --- |
+   | `VITE_SUPABASE_URL` | Supabase project URL, such as `https://<project-ref>.supabase.co` |
+   | `VITE_SUPABASE_ANON_KEY` | Supabase publishable key or legacy public `anon` key. Never use a secret or `service_role` key. |
+
+3. Redeploy after saving the environment variables. On the device with the workspace you want to share, open **Settings → Cloud Sync → Generate private sync code**. On the other device, paste the code, choose **Link device**, then **Replace with cloud copy**. Export a backup first if the second device contains data you need.
+4. Keep the code private. Anyone holding it can read and update the paired workspace. Disconnecting a device keeps its local data and does not revoke the shared code. To stop sharing an old code, disconnect and generate a new one, pair your devices again, then remove the prior row from Supabase as the project owner.
+
+Local editing works without Supabase or an internet connection. Linked devices push after a short debounce and check for updates every four seconds while visible, on focus, and when back online. When two devices edit the same saved revision, sync pauses and offers a choice between the two snapshots. Export JSON to preserve the local version before choosing if you need both.

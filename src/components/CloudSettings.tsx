@@ -1,0 +1,55 @@
+import { useState } from 'react'
+import { Copy } from 'lucide-react'
+import type { CloudSync } from '../hooks/useCloudSync'
+import { validCode } from '../lib/supabase'
+
+export default function CloudSettings({ sync }: { sync: CloudSync }) {
+  const [input, setInput] = useState('')
+  const [confirm, setConfirm] = useState(false)
+  const [copied, setCopied] = useState('')
+  const code = input.trim().toLowerCase()
+
+  return <section>
+    <div className="section-head"><h3>Cloud Sync</h3><span aria-live="polite">{sync.status}</span></div>
+    {!sync.configured ? <p>Cloud sync needs a Supabase project. Your work is saved on this device.</p> : <>
+      {!sync.canSync && <p>Resolve the browser storage warning before syncing.</p>}
+      {sync.code ? <>
+        <p>Share this private code only with devices you want to grant access to your workspace.</p>
+        <div className="sync-code">
+          <input aria-label="Private sync code" readOnly type="password" value={sync.code} onFocus={event => event.currentTarget.select()} />
+          <button className="button secondary" onClick={async () => {
+            try { await navigator.clipboard.writeText(sync.code); setCopied('Code copied.') }
+            catch { setCopied('Select the code field to copy it manually.') }
+          }}><Copy size={16} /> Copy code</button>
+        </div>
+        {copied && <p role="status">{copied}</p>}
+        <button className="button secondary" disabled={sync.busy} onClick={() => { sync.disconnect(); setCopied(''); setInput('') }}>Disconnect this device</button>
+      </> : <>
+        <p>Generate a code to upload this workspace, or paste a code from a paired device.</p>
+        <button className="button secondary" disabled={sync.busy || !sync.canSync} onClick={() => void sync.pair()}>Generate private sync code</button>
+        <form className="sync-pair" onSubmit={event => {
+          event.preventDefault()
+          if (!validCode(code)) return
+          if (!confirm) { setConfirm(true); return }
+          setConfirm(false)
+          void sync.pair(code)
+        }}>
+          <label htmlFor="pairing-code">Pairing code</label>
+          <div className="sync-code">
+            <input id="pairing-code" type="password" autoComplete="off" autoCapitalize="none" spellCheck={false} value={input} onChange={event => { setInput(event.target.value); setConfirm(false) }} />
+            <button className="button secondary" disabled={sync.busy || !sync.canSync || !validCode(code)}>{confirm ? 'Replace with cloud copy' : 'Link device'}</button>
+          </div>
+          {confirm && <p>Pairing replaces this device’s workspace. Export a JSON backup first if you want to keep it.</p>}
+        </form>
+      </>}
+      {sync.conflict && <div className="sync-conflict">
+        <p>Both devices made changes. Export a backup if you want to save the local version, then choose which version to keep.</p>
+        <div className="flex flex-wrap gap-2">
+          <button className="button secondary" disabled={sync.busy || !sync.canSync} onClick={() => sync.resolve(false)}>Upload this device’s copy</button>
+          <button className="button secondary" disabled={sync.busy || !sync.canSync} onClick={() => sync.resolve(true)}>Use cloud copy</button>
+        </div>
+      </div>}
+      {sync.message && <p role="status">{sync.message}</p>}
+    </>}
+  </section>
+}

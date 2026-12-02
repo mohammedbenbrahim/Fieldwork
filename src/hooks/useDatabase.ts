@@ -1,7 +1,12 @@
+import type { Database } from '../types'
 import { useEffect, useState } from 'react'
 import { demoData, parseBackup } from '../utils/data'
 
 const storageKey = 'fieldwork-v1'
+
+export function saveLocalDatabase(database: Database) {
+  localStorage.setItem(storageKey, JSON.stringify(database))
+}
 function initialize() {
   try {
     const raw = localStorage.getItem(storageKey)
@@ -19,7 +24,7 @@ export function useDatabase() {
   useEffect(() => {
     if (initial.warning && database === initial.database) return
     try {
-      localStorage.setItem(storageKey, JSON.stringify(database))
+      saveLocalDatabase(database)
       setWarning('')
     } catch {
       setWarning('Browser storage is unavailable or full. Export a backup to keep your changes.')

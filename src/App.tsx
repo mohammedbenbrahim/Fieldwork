@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { CalendarDays, ChevronRight, Columns3, Download, Ellipsis, FolderOpen, List, PanelLeft, Plus, Search, Upload } from 'lucide-react'
+import { CalendarDays, ChevronRight, Columns3, Download, Ellipsis, FolderOpen, List, Menu, PanelLeft, Plus, Search, Upload } from 'lucide-react'
+import CloudSettings from './components/CloudSettings'
+import InstallSettings, { useInstallPrompt } from './components/InstallSettings'
+import { useCloudSync } from './hooks/useCloudSync'
 import Dialog from './components/Dialog'
 import Sidebar from './components/Sidebar'
 import TaskDrawer from './components/TaskDrawer'
@@ -13,10 +16,16 @@ const views = [{ id: 'board', name: 'Board', Icon: Columns3 }, { id: 'table', na
 
 export default function App() {
   const { database, setDatabase, warning } = useDatabase()
+  const sync = useCloudSync(database, setDatabase, !warning)
+  const install = useInstallPrompt()
   const [workspaceId, setWorkspaceId] = useState('')
   const [pageId, setPageId] = useState(() => new URLSearchParams(location.search).get('page') ?? '')
   const [view, setView] = useState<View>('board')
-  const [sidebar, setSidebar] = useState(() => !matchMedia('(max-width: 760px)').matches)
+  const [mobile, setMobile] = useState(() => matchMedia('(width < 768px)').matches)
+  const [desktopSidebar, setDesktopSidebar] = useState(true)
+  const [mobileSidebar, setMobileSidebar] = useState(false)
+  const sidebar = mobile ? mobileSidebar : desktopSidebar
+  const setSidebar = mobile ? setMobileSidebar : setDesktopSidebar
   const [overlay, setOverlay] = useState<Overlay>(null)
   const [taskId, setTaskId] = useState('')
   const [search, setSearch] = useState('')
@@ -37,7 +46,15 @@ export default function App() {
   const complete = allTasks.filter(item => item.status === 'Done').length
 
   useEffect(() => {
+    const media = matchMedia('(width < 768px)')
+    function resized() { setMobile(media.matches); setMobileSidebar(false) }
+    media.addEventListener('change', resized)
+    return () => media.removeEventListener('change', resized)
+  }, [])
+
+  useEffect(() => {
     function keyboard(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) setMobileSidebar(false)
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
         setTaskId('')
@@ -64,7 +81,7 @@ export default function App() {
     setPageId(item.id)
     setQuery('')
     setOverlay(null)
-    if (matchMedia('(max-width: 760px)').matches) setSidebar(false)
+    setMobileSidebar(false)
   }
   function openTask(item: Task) {
     setOverlay(null)
@@ -132,14 +149,16 @@ export default function App() {
   const editing = overlay === 'edit-page'
   const pageForm = editing || overlay === 'new-page'
   return <div className="app">
-    {sidebar && <><button className="mobile-backdrop" aria-label="Close navigation" onClick={() => setSidebar(false)} /><Sidebar workspaces={database.workspaces} workspace={workspace} pages={pages} pageId={page?.id} dark={database.theme === 'dark'}
+    {mobile && <button className={'mobile-backdrop' + (sidebar ? ' open' : '')} tabIndex={-1} aria-label="Close navigation" onClick={() => setSidebar(false)} />}
+    {(mobile || sidebar) && <div id="workspace-sidebar" className={'sidebar-shell' + (sidebar ? ' open' : '')} inert={mobile && !sidebar}><Sidebar workspaces={database.workspaces} workspace={workspace} pages={pages} pageId={page?.id} dark={database.theme === 'dark'}
       selectWorkspace={id => { setWorkspaceId(id); setPageId(''); setQuery('') }} selectPage={id => { const selected = pages.find(item => item.id === id); if (selected) openPage(selected) }}
       addPage={addPage} addWorkspace={() => setOverlay('new-workspace')} search={() => { setSearch(''); setOverlay('search') }}
       settings={() => { setNotice(''); setConfirmClear(false); setImported(null); setOverlay('settings') }}
-      theme={() => setDatabase(data => ({ ...data, theme: data.theme === 'dark' ? 'light' : 'dark' }))} collapse={() => setSidebar(false)} /></>}
-    <main>
-      <header className="topbar">{!sidebar && <button className="icon" title="Open sidebar" onClick={() => setSidebar(true)}><PanelLeft size={19} /></button>}
+      theme={() => setDatabase(data => ({ ...data, theme: data.theme === 'dark' ? 'light' : 'dark' }))} collapse={() => setSidebar(false)} /></div>}
+    <main inert={mobile && sidebar}>
+      <header className="topbar">{(mobile || !sidebar) && <button className="icon" title="Open sidebar" aria-expanded={sidebar} aria-controls={mobile ? "workspace-sidebar" : undefined} onClick={() => setSidebar(true)}>{mobile ? <Menu size={21} /> : <PanelLeft size={19} />}</button>}
         <div className="breadcrumb"><span>{workspace.name}</span>{page && <><ChevronRight size={14} /><strong>{page.name}</strong></>}</div>
+        <span className="sync-status" data-status={sync.status} title={sync.status}>{sync.status}</span>
         {page && <button className="icon" title="Edit page details" onClick={() => setOverlay('edit-page')}><Ellipsis size={21} /></button>}
       </header>
       <div className="content">
@@ -151,9 +170,10 @@ export default function App() {
             </div>
           </div>
           <div className="toolbar"><div className="views" aria-label="Task view">{views.map(({ id, name, Icon }) => <button key={id} aria-pressed={view === id} onClick={() => setView(id)}><Icon size={16} />{name}</button>)}</div>
-            <div className="toolbar-actions"><label className="filter"><Search size={15} /><input type="search" aria-label="Filter tasks" placeholder="Filter tasks…" value={query} onChange={event => setQuery(event.target.value)} /></label><button className="button primary" onClick={() => addTask()}><Plus size={17} /> New task</button></div>
+            <div className="toolbar-actions"><label className="filter"><Search size={15} /><input type="search" aria-label="Filter tasks" placeholder="Filter tasks…" value={query} onChange={event => setQuery(event.target.value)} /></label><button className="button primary desktop-add-task" onClick={() => addTask()}><Plus size={17} /> New task</button></div>
           </div>
           <TaskViews key={page.id} tasks={tasks} view={view} open={openTask} add={addTask} update={updateTask} move={(taskId, status, anchor, after) => setDatabase(data => ({ ...data, tasks: moveTask(data.tasks, taskId, status, anchor, after) }))} />
+          <button className="mobile-add-task" aria-label="New task" onClick={() => addTask()}><Plus size={27} /></button>
           <footer className="workspace-meta">{tasks.length} {tasks.length === 1 ? 'task' : 'tasks'} {query.trim() ? 'matching filter' : 'in this project'}</footer>
         </> : <section className="empty"><FolderOpen size={32} /><h1>{workspace.name}</h1><p>Create a page to start organizing your tasks.</p><button className="button primary" onClick={() => addPage()}><Plus size={17} /> New page</button></section>}
       </div>
@@ -169,6 +189,8 @@ export default function App() {
       </form>
     </Dialog>}
     {overlay === 'settings' && <Dialog title="Workspace settings" close={() => setOverlay(null)}><div className="settings">
+      <InstallSettings install={install} />
+      <CloudSettings sync={sync} />
       <section><h3>Backups</h3><p>Download your browser data or restore it from a Fieldwork JSON backup.</p>
         <div className="flex flex-wrap gap-2"><button className="button secondary" onClick={exportBackup}><Download size={16} /> Export JSON</button><button className="button secondary" onClick={() => file.current?.click()}><Upload size={16} /> Import JSON</button></div>
         <input hidden ref={file} type="file" accept=".json,application/json" onChange={async event => { const input = event.currentTarget; const selected = input.files?.[0]; input.value = ''; if (!selected) return; setImported(null); try { setImported(parseBackup(await selected.text())); setNotice('Replace your current workspace data with this backup?') } catch { setNotice('This file is not a valid Fieldwork backup.') } }} />

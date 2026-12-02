@@ -1,0 +1,196 @@
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { cloudConfigured, createCode, fingerprint, syncWorkspace, validCode, type Snapshot } from '../lib/supabase'
+import type { Database } from '../types'
+import { saveLocalDatabase } from './useDatabase'
+
+interface Pairing { code: string; revision: string; baseline: string }
+const storageKey = 'fieldwork-sync-v1'
+
+function readPairing(): Pairing | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
+    return saved && typeof saved.code === 'string' && validCode(saved.code) &&
+      typeof saved.revision === 'string' && typeof saved.baseline === 'string' ? saved : null
+  } catch {
+    return null
+  }
+}
+
+export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateAction<Database>>, canSync: boolean) {
+  const [storedPairing] = useState(readPairing)
+  const pairing = useRef(storedPairing)
+  const latest = useRef(database)
+  latest.current = database
+  const allowed = useRef(canSync)
+  allowed.current = canSync
+  const [code, setCode] = useState(pairing.current?.code ?? '')
+  const [busy, setBusy] = useState(false)
+  const [updating, setUpdating] = useState(false)
+  const running = useRef(false)
+  const [message, setMessage] = useState('')
+  const [conflict, setConflict] = useState<Snapshot | null>(null)
+  const pendingConflict = useRef<Snapshot | null>(null)
+  const [synced, setSynced] = useState(false)
+  const [online, setOnline] = useState(navigator.onLine)
+
+  function setPairing(value: Pairing | null) {
+    pairing.current = value
+    setCode(value?.code ?? '')
+    try {
+      if (value) localStorage.setItem(storageKey, JSON.stringify(value))
+      else localStorage.removeItem(storageKey)
+    } catch {
+      setMessage('Browser storage is unavailable. Pairing may be lost after reload.')
+    }
+  }
+
+  function showConflict(value: Snapshot | null) {
+    pendingConflict.current = value
+    setConflict(value)
+  }
+
+  const run = useCallback(async (operation: () => Promise<void>) => {
+    if (running.current) return
+    running.current = true
+    setBusy(true)
+    setMessage('')
+    try {
+      await operation()
+      setSynced(true)
+    } catch (error) {
+      setSynced(false)
+      setMessage(error instanceof Error ? error.message : 'Cloud sync is unavailable.')
+    } finally {
+      running.current = false
+      setBusy(false)
+      setUpdating(false)
+    }
+  }, [])
+
+  const acceptSnapshot = useCallback(async (secret: string, remote: Snapshot, expected: Database) => {
+    const baseline = await fingerprint(remote.database)
+    if (!allowed.current || latest.current !== expected) {
+      showConflict(remote)
+      return
+    }
+    saveLocalDatabase(remote.database)
+    latest.current = remote.database
+    setPairing({ code: secret, revision: remote.revision, baseline })
+    setDatabase(current => current === expected ? remote.database : current)
+    showConflict(null)
+  }, [setDatabase])
+
+  const reconcile = useCallback(() => {
+    const linked = pairing.current
+    if (!cloudConfigured || !linked || !allowed.current || !navigator.onLine || pendingConflict.current) return
+    void run(async () => {
+      const current = latest.current
+      const baseline = await fingerprint(current)
+      if (baseline !== linked.baseline) {
+        setUpdating(true)
+        const response = await syncWorkspace(linked.code, 'write', current, linked.revision)
+        if (response) {
+          setPairing({ ...linked, baseline, revision: response.revision })
+          return
+        }
+        const remote = await syncWorkspace(linked.code, 'read')
+        if (!remote) throw new Error('The paired cloud workspace is missing. Disconnect to create a new code.')
+        showConflict(remote)
+        return
+      }
+      const remote = await syncWorkspace(linked.code, 'read')
+      if (!remote) throw new Error('The paired cloud workspace is missing. Disconnect to create a new code.')
+      if (latest.current === current && remote.revision !== linked.revision) {
+        await acceptSnapshot(linked.code, remote, current)
+      }
+    })
+  }, [run, acceptSnapshot])
+
+  useEffect(() => {
+    if (!code || conflict || !canSync || !cloudConfigured) return
+    const timeout = window.setTimeout(reconcile, 800)
+    return () => window.clearTimeout(timeout)
+  }, [database, code, conflict, canSync, reconcile]) // Polling retries work skipped during an in-flight request.
+
+  useEffect(() => {
+    function refresh() {
+      setOnline(navigator.onLine)
+      if (!document.hidden) reconcile()
+    }
+    const timer = window.setInterval(refresh, 4000)
+    window.addEventListener('focus', refresh)
+    window.addEventListener('online', refresh)
+    window.addEventListener('offline', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('online', refresh)
+      window.removeEventListener('offline', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [reconcile])
+
+  function pair(secret?: string) {
+    return run(async () => {
+      setUpdating(true)
+      const current = latest.current
+      const nextCode = secret ?? createCode()
+      if (secret) {
+        const remote = await syncWorkspace(secret, 'read')
+        if (!remote) throw new Error('No workspace was found for this sync code.')
+        if (latest.current !== current) throw new Error('Local data changed while pairing. Try pairing again.')
+        await acceptSnapshot(secret, remote, current)
+        if (pendingConflict.current && !pairing.current) {
+          showConflict(null)
+          throw new Error('Local data changed while pairing. Try pairing again.')
+        }
+      } else {
+        const baseline = await fingerprint(current)
+        const remote = await syncWorkspace(nextCode, 'create', current)
+        if (!remote) throw new Error('Could not generate a unique sync code. Try again.')
+        setPairing({ code: nextCode, revision: remote.revision, baseline })
+      }
+    })
+  }
+
+  function resolve(useCloud: boolean) {
+    const linked = pairing.current
+    const remote = pendingConflict.current
+    if (!linked || !remote) return
+    void run(async () => {
+      setUpdating(true)
+      const current = latest.current
+      if (useCloud) {
+        await acceptSnapshot(linked.code, remote, current)
+        return
+      }
+      const baseline = await fingerprint(current)
+      const response = await syncWorkspace(linked.code, 'write', current, remote.revision)
+      if (response) {
+        setPairing({ ...linked, baseline, revision: response.revision })
+        showConflict(null)
+        return
+      }
+      const newer = await syncWorkspace(linked.code, 'read')
+      if (!newer) throw new Error('The paired cloud workspace is missing.')
+      showConflict(newer)
+      throw new Error('The cloud changed again. Review your choice and retry.')
+    })
+  }
+
+  function disconnect() {
+    showConflict(null)
+    setPairing(null)
+    setMessage('')
+    setSynced(false)
+  }
+
+  const status = conflict ? 'Review sync conflict'
+    : !cloudConfigured || !online || !canSync ? 'Offline / Local Only'
+    : updating || (busy && !synced) ? 'Syncing…'
+    : code && synced ? 'Synced ✓' : 'Offline / Local Only'
+  return { code, busy, message, conflict, status, pair, resolve, disconnect, configured: cloudConfigured, canSync }
+}
+
+export type CloudSync = ReturnType<typeof useCloudSync>
