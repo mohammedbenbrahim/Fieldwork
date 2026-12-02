@@ -51,3 +51,12 @@ On supported Chromium browsers, open Settings and choose **Install App** when of
 
 Local editing works without Supabase or an internet connection. Linked devices push after a short debounce and check for updates every four seconds while visible, on focus, and when back online. When two devices edit the same saved revision, sync pauses and offers a choice between the two snapshots. Export JSON to preserve the local version before choosing if you need both.
 # Fieldwork
+
+## Enable email accounts
+
+1. Run `supabase-accounts.sql` in the same Supabase project's SQL Editor. It adds account-owned workspace storage alongside existing private-code workspaces.
+2. In Supabase Auth, enable the Email provider and new user sign-ups. In **Email Templates**, set both **Confirm signup** and **Magic Link** bodies to include the one-time token (for example, `<p>Your Fieldwork sign-in code is <strong>{{ .Token }}</strong>.</p>`). This lets an installed app verify the code without opening a different browser.
+3. Configure Supabase custom SMTP for addresses outside your Supabase team and production email delivery.
+4. On the device with the tasks to keep, open **Settings → Account**, send a code to your email, verify it, and enable account sync. If the device is linked by private code, disconnect that link first. Disconnecting preserves the local copy. Sign in with the same email on each other device, enable account sync there, and select **Use cloud copy**.
+
+Signing out pauses account sync and keeps the local workspace on that browser. Sign back in with the same email to resume it.

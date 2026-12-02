@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { CalendarDays, ChevronRight, Columns3, Download, Ellipsis, FolderOpen, List, Menu, PanelLeft, Plus, Search, Upload } from 'lucide-react'
+import AccountSettings from './components/AccountSettings'
 import CloudSettings from './components/CloudSettings'
 import InstallSettings, { useInstallPrompt } from './components/InstallSettings'
 import { useCloudSync } from './hooks/useCloudSync'
@@ -190,6 +191,7 @@ export default function App() {
     </Dialog>}
     {overlay === 'settings' && <Dialog title="Workspace settings" close={() => setOverlay(null)}><div className="settings">
       <InstallSettings install={install} />
+      <AccountSettings sync={sync} />
       <CloudSettings sync={sync} />
       <section><h3>Backups</h3><p>Download your browser data or restore it from a Fieldwork JSON backup.</p>
         <div className="flex flex-wrap gap-2"><button className="button secondary" onClick={exportBackup}><Download size={16} /> Export JSON</button><button className="button secondary" onClick={() => file.current?.click()}><Upload size={16} /> Import JSON</button></div>

@@ -1,0 +1,96 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import type { User } from '@supabase/supabase-js'
+import type { CloudSync } from '../hooks/useCloudSync'
+import { accountCode, isAccountCode, supabase } from '../lib/supabase'
+
+export default function AccountSettings({ sync }: { sync: CloudSync }) {
+  const [user, setUser] = useState<User | null>(null)
+  const [ready, setReady] = useState(false)
+  const [email, setEmail] = useState('')
+  const [sentTo, setSentTo] = useState('')
+  const [token, setToken] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [confirm, setConfirm] = useState(false)
+  const accountLinked = isAccountCode(sync.code)
+  const ownLink = user && sync.code === accountCode(user.id)
+
+  useEffect(() => {
+    const listener = supabase?.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null)
+      setReady(true)
+    })
+    return () => listener?.data.subscription.unsubscribe()
+  }, [])
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (!supabase || busy) return
+    setBusy(true)
+    setNotice('')
+    try {
+      if (sentTo) {
+        const { error } = await supabase.auth.verifyOtp({ email: sentTo, token: token.trim(), type: 'email' })
+        if (error) throw new Error('The code could not be verified. Check it or request a new one.')
+        setToken('')
+        setSentTo('')
+      } else {
+        const address = email.trim()
+        const { error } = await supabase.auth.signInWithOtp({ email: address, options: { shouldCreateUser: true } })
+        if (error) throw new Error('Could not send an email code. Check the address and try again shortly.')
+        setSentTo(address)
+      }
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Account sign-in is unavailable.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function signOut() {
+    if (!supabase || busy || sync.busy) return
+    setBusy(true)
+    try {
+      const { error } = await supabase.auth.signOut({ scope: 'local' })
+      if (error) throw error
+      setNotice('Signed out. Workspace data remains on this device.')
+    } catch {
+      setNotice('Could not sign out. Try again when online.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!supabase) return null
+  return <section>
+    <h3>Account</h3>
+    {!ready ? <p>Checking sign-in…</p> : user ? <>
+      <p>Signed in as {user.email}</p>
+      {!sync.code && <div>
+        <p>{confirm ? 'If this account has no cloud workspace, this device’s workspace will be uploaded. Otherwise you can choose which copy to keep.' : 'Use the same email address on each device to sync your tasks.'}</p>
+        <button className="button primary" disabled={busy || sync.busy || !sync.canSync} onClick={() => {
+          if (!confirm) { setConfirm(true); return }
+          setConfirm(false)
+          void sync.connectAccount(user.id)
+        }}>{confirm ? 'Confirm account sync' : 'Enable account sync'}</button>
+      </div>}
+      {ownLink && <p>This workspace is linked to your account.</p>}
+      {accountLinked && !ownLink && <p>This device is linked to a different account. Export a backup and disconnect the old link before switching accounts.</p>}
+      {sync.code && !accountLinked && <p>Disconnect private-code sync below before switching this workspace to your account.</p>}
+      <button className="button secondary" disabled={busy || sync.busy} onClick={() => void signOut()}>Sign out</button>
+    </> : <form className="sync-pair" onSubmit={submit}>
+      <p>Create an account or sign in with a one-time email code.</p>
+      {sentTo ? <>
+        <label htmlFor="account-otp">Code sent to {sentTo}</label>
+        <div className="sync-code"><input id="account-otp" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6,10}" required value={token} onChange={event => setToken(event.target.value)} />
+          <button className="button primary" disabled={busy}>Verify code</button></div>
+        <button type="button" className="button secondary" disabled={busy} onClick={() => { setSentTo(''); setToken(''); setNotice('') }}>Change email or request a new code</button>
+      </> : <>
+        <label htmlFor="account-email">Email address</label>
+        <div className="sync-code"><input id="account-email" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} />
+          <button className="button primary" disabled={busy}>Send sign-in code</button></div>
+      </>}
+    </form>}
+    {notice && <p role="status">{notice}</p>}
+  </section>
+}

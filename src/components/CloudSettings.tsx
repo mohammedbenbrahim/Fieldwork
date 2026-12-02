@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Copy } from 'lucide-react'
 import type { CloudSync } from '../hooks/useCloudSync'
-import { validCode } from '../lib/supabase'
+import { isAccountCode, validCode } from '../lib/supabase'
 
 export default function CloudSettings({ sync }: { sync: CloudSync }) {
   const [input, setInput] = useState('')
@@ -13,7 +13,10 @@ export default function CloudSettings({ sync }: { sync: CloudSync }) {
     <div className="section-head"><h3>Cloud Sync</h3><span aria-live="polite">{sync.status}</span></div>
     {!sync.configured ? <p>Cloud sync needs a Supabase project. Your work is saved on this device.</p> : <>
       {!sync.canSync && <p>Resolve the browser storage warning before syncing.</p>}
-      {sync.code ? <>
+      {isAccountCode(sync.code) ? <>
+        <p>Sync is linked to an account. Sign in with the same email on your other devices.</p>
+        <button className="button secondary" disabled={sync.busy} onClick={sync.disconnect}>Disconnect this device</button>
+      </> : sync.code ? <>
         <p>Share this private code only with devices you want to grant access to your workspace.</p>
         <div className="sync-code">
           <input aria-label="Private sync code" readOnly type="password" value={sync.code} onFocus={event => event.currentTarget.select()} />
@@ -43,7 +46,7 @@ export default function CloudSettings({ sync }: { sync: CloudSync }) {
         </form>
       </>}
       {sync.conflict && <div className="sync-conflict">
-        <p>Both devices made changes. Export a backup if you want to save the local version, then choose which version to keep.</p>
+        <p>This device and the cloud have different workspace copies. Export a backup if you want to save the local version, then choose which version to keep.</p>
         <div className="flex flex-wrap gap-2">
           <button className="button secondary" disabled={sync.busy || !sync.canSync} onClick={() => sync.resolve(false)}>Upload this device’s copy</button>
           <button className="button secondary" disabled={sync.busy || !sync.canSync} onClick={() => sync.resolve(true)}>Use cloud copy</button>

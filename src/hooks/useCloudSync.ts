@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
-import { cloudConfigured, createCode, fingerprint, syncWorkspace, validCode, type Snapshot } from '../lib/supabase'
+import { accountCode, cloudConfigured, createCode, fingerprint, isAccountCode, supabase, syncWorkspace, validCode, type Snapshot } from '../lib/supabase'
 import type { Database } from '../types'
 import { saveLocalDatabase } from './useDatabase'
 
@@ -9,7 +9,7 @@ const storageKey = 'fieldwork-sync-v1'
 function readPairing(): Pairing | null {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
-    return saved && typeof saved.code === 'string' && validCode(saved.code) &&
+    return saved && typeof saved.code === 'string' && (validCode(saved.code) || isAccountCode(saved.code)) &&
       typeof saved.revision === 'string' && typeof saved.baseline === 'string' ? saved : null
   } catch {
     return null
@@ -32,6 +32,13 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
   const pendingConflict = useRef<Snapshot | null>(null)
   const [synced, setSynced] = useState(false)
   const [online, setOnline] = useState(navigator.onLine)
+  const [signedInAccount, setSignedInAccount] = useState('')
+  useEffect(() => {
+    const listener = supabase?.auth.onAuthStateChange((_event, session) => {
+      setSignedInAccount(session ? accountCode(session.user.id) : '')
+    })
+    return () => listener?.data.subscription.unsubscribe()
+  }, [])
 
   function setPairing(value: Pairing | null) {
     pairing.current = value
@@ -83,9 +90,16 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
   const reconcile = useCallback(() => {
     const linked = pairing.current
     if (!cloudConfigured || !linked || !allowed.current || !navigator.onLine || pendingConflict.current) return
+    if (isAccountCode(linked.code) && linked.code !== signedInAccount) return
     void run(async () => {
       const current = latest.current
       const baseline = await fingerprint(current)
+      if (!linked.baseline) {
+        const remote = await syncWorkspace(linked.code, 'read')
+        if (!remote) throw new Error('The account workspace is missing.')
+        showConflict(remote)
+        return
+      }
       if (baseline !== linked.baseline) {
         setUpdating(true)
         const response = await syncWorkspace(linked.code, 'write', current, linked.revision)
@@ -104,7 +118,7 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
         await acceptSnapshot(linked.code, remote, current)
       }
     })
-  }, [run, acceptSnapshot])
+  }, [run, acceptSnapshot, signedInAccount])
 
   useEffect(() => {
     if (!code || conflict || !canSync || !cloudConfigured) return
@@ -154,6 +168,25 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
     })
   }
 
+  function connectAccount(userId: string) {
+    return run(async () => {
+      if (pairing.current) throw new Error('Disconnect the current workspace before switching sync methods.')
+      setUpdating(true)
+      const current = latest.current
+      const code = accountCode(userId)
+      const baseline = await fingerprint(current)
+      const remote = await syncWorkspace(code, 'read')
+      if (remote) {
+        setPairing({ code, revision: remote.revision, baseline: '' })
+        showConflict(remote)
+        return
+      }
+      const created = await syncWorkspace(code, 'create', current)
+      if (!created) throw new Error('Another device started syncing. Try again to review its workspace.')
+      setPairing({ code, revision: created.revision, baseline })
+    })
+  }
+
   function resolve(useCloud: boolean) {
     const linked = pairing.current
     const remote = pendingConflict.current
@@ -186,11 +219,13 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
     setSynced(false)
   }
 
-  const status = conflict ? 'Review sync conflict'
+  const accountNeedsSignIn = isAccountCode(code) && code !== signedInAccount
+  const status = accountNeedsSignIn ? 'Offline / Local Only'
+    : conflict ? 'Review sync conflict'
     : !cloudConfigured || !online || !canSync ? 'Offline / Local Only'
     : updating || (busy && !synced) ? 'Syncing…'
     : code && synced ? 'Synced ✓' : 'Offline / Local Only'
-  return { code, busy, message, conflict, status, pair, resolve, disconnect, configured: cloudConfigured, canSync }
+  return { code, busy, message, conflict: accountNeedsSignIn ? null : conflict, status, pair, connectAccount, resolve, disconnect, configured: cloudConfigured, canSync }
 }
 
 export type CloudSync = ReturnType<typeof useCloudSync>
