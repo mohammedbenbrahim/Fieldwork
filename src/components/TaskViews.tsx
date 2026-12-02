@@ -57,14 +57,14 @@ export default function TaskViews({ tasks, view, open, add, update, move }: Prop
   if (view === 'board') return <div className="board">{statuses.map(status => {
     const cards = tasks.filter(task => task.status === status)
     return <section className={'lane ' + (target === status ? 'drop-target' : '')} key={status} aria-label={status} {...dragTarget(status, status)}>
-      <header className="lane-header"><span className={'status-dot ' + statusClass(status)} /><h2>{status}</h2><span className="count">{cards.length}</span><button className="icon lane-plus" title={'Add task in ' + status} onClick={() => add(status)}><Plus size={16} /></button></header>
+      <header className="lane-header"><h2 className={'status-pill ' + statusClass(status)}><span className={'status-dot ' + statusClass(status)} />{status}</h2><span className="count">{cards.length}</span><button className="icon lane-plus" title={'Add task in ' + status} onClick={() => add(status)}><Plus size={16} /></button></header>
       <div className="cards">{cards.map(task => {
         const done = task.subtasks.filter(subtask => subtask.done).length
-        return <article key={task.id} className={'task-card ' + (drag === task.id ? 'dragging ' : '') + (target === task.id ? 'drop-target' : '')} {...dragSource(task)} {...dragTarget(status, task.id, task.id)}>
+        return <article key={task.id} className={'task-card ' + (task.status === 'Done' ? 'is-complete ' : '') + (drag === task.id ? 'dragging ' : '') + (target === task.id ? 'drop-target' : '')} {...dragSource(task)} {...dragTarget(status, task.id, task.id)}>
           <button className="card-title" onClick={() => open(task)}>{task.title}</button>
           <Tags tags={task.tags} />
           <footer className="card-meta"><span className={'priority ' + task.priority.toLowerCase()}><SignalHigh size={14} />{task.priority}</span>
-            {task.due && <span><CalendarDays size={13} />{formatDue(task.due)}</span>}
+            {task.due && <span className="date-badge"><CalendarDays size={13} />{formatDue(task.due)}</span>}
             {!!task.subtasks.length && <span title="Checklist progress"><CircleCheck size={13} />{done}/{task.subtasks.length}</span>}
           </footer>
         </article>
@@ -77,10 +77,10 @@ export default function TaskViews({ tasks, view, open, add, update, move }: Prop
     <tbody>{tasks.map(task => <tr key={task.id} className={target === task.id ? 'drop-target' : ''} {...dragTarget(tasks.find(item => item.id === drag)?.status ?? task.status, task.id, task.id)}>
       <td><span className="grip" title="Drag to reorder" {...dragSource(task)}><GripVertical size={17} /></span></td>
       <td><button className="card-title" onClick={() => open(task)}>{task.title}</button></td>
-      <td><select aria-label={'Status for ' + task.title} value={task.status} onChange={event => update(task.id, { status: event.target.value as Status })}>{statuses.map(status => <option key={status}>{status}</option>)}</select></td>
-      <td><select aria-label={'Priority for ' + task.title} value={task.priority} onChange={event => update(task.id, { priority: event.target.value as Task['priority'] })}>{priorities.map(priority => <option key={priority}>{priority}</option>)}</select></td>
-      <td><input aria-label={'Due date for ' + task.title} type="date" value={task.due} onChange={event => update(task.id, { due: event.target.value })} /></td>
-      <td><input aria-label={'Tags for ' + task.title} key={task.tags.join(', ')} defaultValue={task.tags.join(', ')} placeholder="Add tags" onBlur={event => update(task.id, { tags: getTags(event.target.value) })} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }} /></td>
+      <td data-label="Status"><select className={'status-select ' + statusClass(task.status)} aria-label={'Status for ' + task.title} value={task.status} onChange={event => update(task.id, { status: event.target.value as Status })}>{statuses.map(status => <option key={status}>{status}</option>)}</select></td>
+      <td data-label="Priority"><select aria-label={'Priority for ' + task.title} value={task.priority} onChange={event => update(task.id, { priority: event.target.value as Task['priority'] })}>{priorities.map(priority => <option key={priority}>{priority}</option>)}</select></td>
+      <td data-label="Due date"><input aria-label={'Due date for ' + task.title} type="date" value={task.due} onChange={event => update(task.id, { due: event.target.value })} /></td>
+      <td data-label="Tags"><input aria-label={'Tags for ' + task.title} key={task.tags.join(', ')} defaultValue={task.tags.join(', ')} placeholder="Add tags" onBlur={event => update(task.id, { tags: getTags(event.target.value) })} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }} /></td>
     </tr>)}</tbody></table><button className="add-lane" onClick={() => add()}><Plus size={16} /> Add task</button></div>
 
   const first = new Date(month.getFullYear(), month.getMonth(), 1)

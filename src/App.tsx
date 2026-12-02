@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { CalendarDays, ChevronRight, Columns3, Download, Ellipsis, FolderOpen, List, Menu, PanelLeft, Plus, Search, Upload } from 'lucide-react'
+import { CalendarDays, ChevronRight, Columns3, Download, Ellipsis, FolderOpen, List, Menu, PanelLeft, Plus, Search, Settings, Upload } from 'lucide-react'
 import AccountSettings from './components/AccountSettings'
 import CloudSettings from './components/CloudSettings'
 import InstallSettings, { useInstallPrompt } from './components/InstallSettings'
@@ -147,6 +147,13 @@ export default function App() {
     setConfirmClear(false)
     setNotice(message)
   }
+  function openSettings() {
+    setNotice('')
+    setConfirmClear(false)
+    setImported(null)
+    setOverlay('settings')
+  }
+
   const editing = overlay === 'edit-page'
   const pageForm = editing || overlay === 'new-page'
   return <div className="app">
@@ -154,13 +161,13 @@ export default function App() {
     {(mobile || sidebar) && <div id="workspace-sidebar" className={'sidebar-shell' + (sidebar ? ' open' : '')} inert={mobile && !sidebar}><Sidebar workspaces={database.workspaces} workspace={workspace} pages={pages} pageId={page?.id} dark={database.theme === 'dark'}
       selectWorkspace={id => { setWorkspaceId(id); setPageId(''); setQuery('') }} selectPage={id => { const selected = pages.find(item => item.id === id); if (selected) openPage(selected) }}
       addPage={addPage} addWorkspace={() => setOverlay('new-workspace')} search={() => { setSearch(''); setOverlay('search') }}
-      settings={() => { setNotice(''); setConfirmClear(false); setImported(null); setOverlay('settings') }}
+      settings={openSettings}
       theme={() => setDatabase(data => ({ ...data, theme: data.theme === 'dark' ? 'light' : 'dark' }))} collapse={() => setSidebar(false)} /></div>}
     <main inert={mobile && sidebar}>
       <header className="topbar">{(mobile || !sidebar) && <button className="icon" title="Open sidebar" aria-expanded={sidebar} aria-controls={mobile ? "workspace-sidebar" : undefined} onClick={() => setSidebar(true)}>{mobile ? <Menu size={21} /> : <PanelLeft size={19} />}</button>}
         <div className="breadcrumb"><span>{workspace.name}</span>{page && <><ChevronRight size={14} /><strong>{page.name}</strong></>}</div>
         <span className="sync-status" data-status={sync.status} title={sync.status}>{sync.status}</span>
-        <button className="button secondary" onClick={() => setOverlay('account')}>Account</button>
+        <button className="button secondary account-button" onClick={() => setOverlay('account')}>Account</button>
         {page && <button className="icon" title="Edit page details" onClick={() => setOverlay('edit-page')}><Ellipsis size={21} /></button>}
       </header>
       <div className="content">
@@ -175,10 +182,14 @@ export default function App() {
             <div className="toolbar-actions"><label className="filter"><Search size={15} /><input type="search" aria-label="Filter tasks" placeholder="Filter tasks…" value={query} onChange={event => setQuery(event.target.value)} /></label><button className="button primary desktop-add-task" onClick={() => addTask()}><Plus size={17} /> New task</button></div>
           </div>
           <TaskViews key={page.id} tasks={tasks} view={view} open={openTask} add={addTask} update={updateTask} move={(taskId, status, anchor, after) => setDatabase(data => ({ ...data, tasks: moveTask(data.tasks, taskId, status, anchor, after) }))} />
-          <button className="mobile-add-task" aria-label="New task" onClick={() => addTask()}><Plus size={27} /></button>
           <footer className="workspace-meta">{tasks.length} {tasks.length === 1 ? 'task' : 'tasks'} {query.trim() ? 'matching filter' : 'in this project'}</footer>
         </> : <section className="empty"><FolderOpen size={32} /><h1>{workspace.name}</h1><p>Create a page to start organizing your tasks.</p><button className="button primary" onClick={() => addPage()}><Plus size={17} /> New page</button></section>}
       </div>
+      {mobile && <nav className="mobile-tabs" aria-label="Workspace shortcuts">
+        {page && views.map(({ id, name, Icon }) => <button key={id} aria-pressed={view === id} onClick={() => setView(id)}><Icon size={20} /><span>{id === 'table' ? 'List' : name}</span></button>)}
+        <button aria-pressed={overlay === 'settings'} onClick={openSettings}><Settings size={20} /><span>Settings</span></button>
+        <button className="mobile-quick-add" aria-label={page ? 'New task' : 'New page'} onClick={() => page ? addTask() : addPage()}><Plus size={25} /></button>
+      </nav>}
     </main>
     {task && <TaskDrawer key={task.id} task={task} close={() => setTaskId('')} update={patch => updateTask(task.id, patch)} remove={() => { setDatabase(data => ({ ...data, tasks: data.tasks.filter(item => item.id !== task.id) })); setTaskId('') }} />}
     {overlay === 'search' && <Dialog title="Search workspace" close={() => setOverlay(null)}>
