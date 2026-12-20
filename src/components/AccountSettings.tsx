@@ -11,6 +11,8 @@ export default function AccountSettings({ sync }: { sync: CloudSync }) {
   const [token, setToken] = useState('')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
+  const [mode, setMode] = useState<'signin'|'signup'|'otp'>('signin')
+  const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState(false)
   const accountLinked = isAccountCode(sync.code)
   const ownLink = user && sync.code === accountCode(user.id)
@@ -29,16 +31,23 @@ export default function AccountSettings({ sync }: { sync: CloudSync }) {
     setBusy(true)
     setNotice('')
     try {
-      if (sentTo) {
+      if (mode === 'otp' && sentTo) {
         const { error } = await supabase.auth.verifyOtp({ email: sentTo, token: token.trim(), type: 'email' })
         if (error) throw new Error('The code could not be verified. Check it or request a new one.')
         setToken('')
         setSentTo('')
-      } else {
+      } else if (mode === 'otp') {
         const address = email.trim()
         const { error } = await supabase.auth.signInWithOtp({ email: address, options: { shouldCreateUser: true } })
         if (error) throw new Error('Could not send an email code. Check the address and try again shortly.')
         setSentTo(address)
+      } else {
+        const address = email.trim()
+        const result = mode === 'signin'
+          ? await supabase.auth.signInWithPassword({ email: address, password })
+          : await supabase.auth.signUp({ email: address, password, options: { emailRedirectTo: window.location.origin } })
+        if (result.error) throw new Error(mode === 'signin' ? 'Invalid email or password.' : 'Could not create the account. Check your details and try again.')
+        if (mode === 'signup') setNotice('Check your email to confirm your account.')
       }
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Account sign-in is unavailable.')
@@ -62,6 +71,8 @@ export default function AccountSettings({ sync }: { sync: CloudSync }) {
     }
   }
 
+  async function google() { if (!supabase || busy) return; setBusy(true); setNotice(''); const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } }); if (error) setNotice('Could not continue with Google. Try again shortly.'); setBusy(false) }
+  async function resetPassword() { if (!supabase || !email.trim()) { setNotice('Enter your email address first.'); return }; setBusy(true); const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin }); setNotice(error ? 'Could not send a reset email.' : 'Check your email for a password reset link.'); setBusy(false) }
   if (!supabase) return <section><h3>Account</h3><p>Email sign-in is unavailable on this version of Fieldwork. Your workspace is saved on this device.</p></section>
   return <section>
     <h3>Account</h3>
@@ -80,16 +91,17 @@ export default function AccountSettings({ sync }: { sync: CloudSync }) {
       {sync.code && !accountLinked && <p>Disconnect private-code sync below before switching this workspace to your account.</p>}
       <button className="button secondary" disabled={busy || sync.busy} onClick={() => void signOut()}>Sign out</button>
     </> : <form className="sync-pair" onSubmit={submit}>
-      <p>Create an account or sign in with a one-time email code.</p>
-      {sentTo ? <>
+      <button type="button" className="button secondary" disabled={busy} onClick={() => void google()}>Continue with Google</button><div className="auth-divider"><span>or</span></div>
+      <div className="auth-tabs"><button type="button" className={mode === 'signin' ? 'selected' : ''} onClick={() => setMode('signin')}>Sign in</button><button type="button" className={mode === 'signup' ? 'selected' : ''} onClick={() => setMode('signup')}>Create account</button><button type="button" className={mode === 'otp' ? 'selected' : ''} onClick={() => setMode('otp')}>Email code</button></div>
+      {mode === 'otp' && sentTo ? <>
         <label htmlFor="account-otp">Code sent to {sentTo}</label>
         <div className="sync-code"><input id="account-otp" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6,10}" required value={token} onChange={event => setToken(event.target.value)} />
           <button className="button primary" disabled={busy}>Verify code</button></div>
         <button type="button" className="button secondary" disabled={busy} onClick={() => { setSentTo(''); setToken(''); setNotice('') }}>Change email or request a new code</button>
       </> : <>
         <label htmlFor="account-email">Email address</label>
-        <div className="sync-code"><input id="account-email" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} />
-          <button className="button primary" disabled={busy}>Send sign-in code</button></div>
+        <input id="account-email" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} />
+        {mode === 'otp' ? <button className="button primary" disabled={busy}>Send sign-in code</button> : <><label htmlFor="account-password">Password</label><input id="account-password" type="password" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} required minLength={6} value={password} onChange={event => setPassword(event.target.value)} /><button className="button primary" disabled={busy}>{mode === 'signin' ? 'Sign in' : 'Create account'}</button>{mode === 'signin' && <button type="button" className="button secondary" disabled={busy} onClick={() => void resetPassword()}>Forgot password?</button>}</>}
       </>}
     </form>}
     {notice && <p role="status">{notice}</p>}
