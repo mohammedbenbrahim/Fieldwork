@@ -1,0 +1,3 @@
+export default function AssistantRobot({ state, size = 28 }: { state: 'idle'|'listening'|'thinking'|'success'; size?: number }) {
+  return <span className={`assistant-robot robot-${state}`} style={{ width: size, height: size }} aria-hidden="true"><svg viewBox="0 0 48 48" width={size} height={size}><circle className="robot-halo" cx="24" cy="24" r="21"/><path className="robot-antenna" d="M24 7V3"/><circle className="robot-dot" cx="24" cy="3" r="2.5"/><rect className="robot-face" x="8" y="11" width="32" height="27" rx="10"/><circle className="robot-eye" cx="18" cy="24" r="3"/><circle className="robot-eye" cx="30" cy="24" r="3"/><path className="robot-smile" d="M19 30c3 2 7 2 10 0"/><path className="robot-bar" d="M5 25v5M43 25v5"/></svg></span>
+}
