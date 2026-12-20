@@ -83,7 +83,7 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
     const client = supabase
     const timer = window.setTimeout(async () => {
       setUpdating(true)
-      const { error } = await client.from('user_workspaces').upsert({ user_id: cloudUser.current, data: database, updated_at: new Date().toISOString() })
+      const { error } = await client.from('user_workspaces').upsert({ user_id: cloudUser.current, data: { ...database, lastModified: new Date().toISOString() }, updated_at: new Date().toISOString() })
       setUpdating(false)
       if (!error) { acknowledged.current = database; setSynced(true) }
       else setMessage('Cloud save failed. Local changes are kept.')

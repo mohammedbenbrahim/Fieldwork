@@ -7,7 +7,7 @@ const storageKey = 'fieldwork-v1'
 
 export function saveLocalDatabase(database: Database) {
   if (!canWrite()) throw new Error('Storage session changed.')
-  localStorage.setItem(deviceKey(storageKey), JSON.stringify(database))
+  localStorage.setItem(deviceKey(storageKey), JSON.stringify({ ...database, lastModified: database.lastModified ?? new Date().toISOString() }))
 }
 function initialize() {
   try {
