@@ -63,6 +63,18 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
     const listener = supabase?.auth.onAuthStateChange((_event, session) => { if (session) void load(session.user.id); else { cloudUser.current = ''; hydrated.current = false; setSignedInAccount(''); setSynced(false) } })
     return () => listener?.data.subscription.unsubscribe()
   }, [])
+  useEffect(() => {
+    if (!supabase || !signedInAccount) return
+    const client = supabase
+    const userId = signedInAccount.slice('account:'.length)
+    const refresh = async () => {
+      const { data } = await client.from('user_workspaces').select('data,updated_at').eq('user_id', userId).maybeSingle()
+      if (data?.data && (!acknowledged.current || new Date(data.updated_at).getTime() > Date.now() - 1500)) { const remote = data.data as Database; saveLocalDatabase(remote); acknowledged.current = remote; setDatabase(remote) }
+    }
+    const channel = client.channel('fieldwork-workspace-' + userId).on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'user_workspaces', filter: 'user_id=eq.' + userId }, payload => { const remote = (payload.new as { data?: Database }).data; if (remote) { saveLocalDatabase(remote); acknowledged.current = remote; setDatabase(remote) } }).subscribe()
+    window.addEventListener('focus', refresh); document.addEventListener('visibilitychange', refresh)
+    return () => { window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); void client.removeChannel(channel) }
+  }, [signedInAccount, setDatabase])
 
   useEffect(() => {
     if (!supabase || !cloudUser.current || !hydrated.current || !navigator.onLine) return
