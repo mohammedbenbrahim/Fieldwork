@@ -1,3 +1,4 @@
+import { canWrite, deviceKey } from '../lib/device'
 import { useEffect, useRef, useState } from 'react'
 
 type Phase = 'focus' | 'break'
@@ -8,7 +9,7 @@ const storageKey = 'fieldwork-focus-timer'
 
 function restore(): Timer | null {
   try {
-    const value = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
+    const value = JSON.parse(localStorage.getItem(deviceKey(storageKey)) ?? 'null')
     return value && typeof value.taskId === 'string' && ['focus', 'break'].includes(value.phase) &&
       Number.isFinite(value.remaining) && value.remaining >= 0 &&
       (value.endsAt === null || Number.isFinite(value.endsAt)) ? value : null
@@ -27,8 +28,9 @@ export function useFocusTimer(credit: (taskId: string, minutes: number) => void)
     timerRef.current = next
     setTimer(next)
     try {
-      if (next) localStorage.setItem(storageKey, JSON.stringify(next))
-      else localStorage.removeItem(storageKey)
+      if (!canWrite()) return
+      if (next) localStorage.setItem(deviceKey(storageKey), JSON.stringify(next))
+      else localStorage.removeItem(deviceKey(storageKey))
     } catch { /* The active timer still works in memory. */ }
   }
   useEffect(() => {

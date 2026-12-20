@@ -49,11 +49,12 @@ export default function AccountSettings({ sync }: { sync: CloudSync }) {
 
   async function signOut() {
     if (!supabase || busy || sync.busy) return
+    if (!window.confirm('Sign out and clear this device’s workspace, including unsynced changes? Export a backup first to keep local edits.')) return
     setBusy(true)
     try {
       const { error } = await supabase.auth.signOut({ scope: 'local' })
       if (error) throw error
-      setNotice('Signed out. Workspace data remains on this device.')
+      setNotice('Signed out.')
     } catch {
       setNotice('Could not sign out. Try again when online.')
     } finally {

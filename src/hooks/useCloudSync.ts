@@ -1,3 +1,4 @@
+import { canWrite, deviceKey } from '../lib/device'
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { accountCode, cloudConfigured, createCode, fingerprint, isAccountCode, supabase, syncWorkspace, validCode, type Snapshot } from '../lib/supabase'
 import type { Database } from '../types'
@@ -8,7 +9,7 @@ const storageKey = 'fieldwork-sync-v1'
 
 function readPairing(): Pairing | null {
   try {
-    const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
+    const saved = JSON.parse(localStorage.getItem(deviceKey(storageKey)) ?? 'null')
     return saved && typeof saved.code === 'string' && (validCode(saved.code) || isAccountCode(saved.code)) &&
       typeof saved.revision === 'string' && typeof saved.baseline === 'string' ? saved : null
   } catch {
@@ -55,8 +56,9 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
     pairing.current = value
     setCode(value?.code ?? '')
     try {
-      if (value) localStorage.setItem(storageKey, JSON.stringify(value))
-      else localStorage.removeItem(storageKey)
+      if (!canWrite()) return
+      if (value) localStorage.setItem(deviceKey(storageKey), JSON.stringify(value))
+      else localStorage.removeItem(deviceKey(storageKey))
     } catch {
       setMessage('Browser storage is unavailable. Pairing may be lost after reload.')
     }
@@ -95,6 +97,7 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
       showConflict(remote)
       return
     }
+    if (!canWrite()) return
     saveLocalDatabase(remote.database)
     latest.current = remote.database
     acknowledged.current = remote.database
@@ -105,7 +108,7 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
 
   const reconcile = useCallback(() => {
     const linked = pairing.current
-    if (!cloudConfigured || !linked || !allowed.current || !navigator.onLine || pendingConflict.current) return
+    if (!signedInAccount || !cloudConfigured || !linked || !allowed.current || !navigator.onLine || pendingConflict.current) return
     if (isAccountCode(linked.code) && linked.code !== signedInAccount) return
     if (running.current) {
       retryQueued.current = true
@@ -151,7 +154,8 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
 
   useEffect(() => {
     if (!code || conflict || !canSync || !cloudConfigured) return
-    const timeout = window.setTimeout(reconcile, 800)
+    if (acknowledged.current === database) return
+    const timeout = window.setTimeout(reconcile, 500)
     return () => window.clearTimeout(timeout)
   }, [database, code, conflict, canSync, reconcile])
 
@@ -160,7 +164,7 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
       setOnline(navigator.onLine)
       if (!document.hidden) reconcile()
     }
-    const timer = window.setInterval(refresh, 4000)
+    const timer = window.setInterval(refresh, 30000)
     window.addEventListener('focus', refresh)
     window.addEventListener('online', refresh)
     window.addEventListener('offline', refresh)
@@ -175,6 +179,7 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
   }, [reconcile])
 
   function pair(secret?: string) {
+    if (!signedInAccount) return
     return run(async () => {
       setUpdating(true)
       const current = latest.current

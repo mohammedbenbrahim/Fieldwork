@@ -31,7 +31,7 @@ export default function SwipeTask({ task, actions, children }: { task: Task; act
 
   function start(event: PointerEvent<HTMLDivElement>) {
     if (event.pointerType === 'mouse' || !event.isPrimary || !matchMedia('(width < 768px)').matches) return
-    if ((event.target as Element).closest('input, select, textarea, [data-no-drag]') || event.clientX < 16 || event.clientX > innerWidth - 16) return
+    if ((event.target as Element).closest('.board, input, select, textarea, [data-no-drag]') || event.clientX < 16 || event.clientX > innerWidth - 16) return
     suppressClick.current = false
     const start = opened ? -railWidth : 0
     gesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY, horizontal: false, start, distance: start }

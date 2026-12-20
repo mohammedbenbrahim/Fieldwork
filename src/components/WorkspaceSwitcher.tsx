@@ -26,16 +26,21 @@ export default function WorkspaceSwitcher({ workspace, workspaces, select, add, 
   }, [open])
 
   return <div className="workspace-picker" ref={root}>
-    <button ref={trigger} className="workspace-select workspace-trigger" aria-expanded={open} aria-controls="workspace-options" onClick={() => setOpen(!open)}>
-      <span className="workspace-avatar">{workspace.name.slice(0, 1).toUpperCase()}</span><strong>{workspace.name}</strong><ChevronsUpDown size={15}/>
-    </button>
+    <div className="workspace-controls">
+      <button ref={trigger} className="workspace-select workspace-trigger" aria-expanded={open} aria-controls="workspace-options" onClick={() => setOpen(!open)}>
+        <span className="workspace-avatar">{workspace.name.slice(0, 1).toUpperCase()}</span><strong>{workspace.name}</strong><ChevronsUpDown size={15}/>
+      </button>
+      <button className="icon" title="Rename workspace" aria-label="Rename workspace" onClick={() => { setOpen(false); rename(workspace) }}>
+        <Pencil size={15}/>
+      </button>
+    </div>
     {open && <div className="workspace-options" id="workspace-options" aria-label="Workspaces">
       {workspaces.map(item => <div className="workspace-option" key={item.id}>
         <button className="workspace-choice" aria-current={item.id === workspace.id ? 'true' : undefined} onClick={() => { select(item.id); setOpen(false) }}>
           <span>{item.name}</span>{item.id === workspace.id && <Check size={15}/>}
         </button>
-        {!item.demo && <><button className="icon" title={'Rename ' + item.name} onClick={() => { setOpen(false); rename(item) }}><Pencil size={14}/></button>
-          <button className="icon" title={'Delete ' + item.name} disabled={workspaces.length === 1} onClick={() => { setOpen(false); remove(item) }}><Trash2 size={14}/></button></>}
+        <button className="icon" title={'Rename ' + item.name} onClick={() => { setOpen(false); rename(item) }}><Pencil size={14}/></button>
+        {!item.demo && <button className="icon" title={'Delete ' + item.name} disabled={workspaces.length === 1} onClick={() => { setOpen(false); remove(item) }}><Trash2 size={14}/></button>}
       </div>)}
       <button className="workspace-add" onClick={() => { setOpen(false); add() }}><Plus size={16}/> New workspace</button>
     </div>}

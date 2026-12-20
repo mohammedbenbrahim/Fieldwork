@@ -1,15 +1,28 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 
-export default function Dialog({ title, children, close, drawer = false }: { title: string; children: ReactNode; close: () => void; drawer?: boolean }) {
+export default function Dialog({ title, children, close, drawer = false, keyboardAware = false }: { title: string; children: ReactNode; close: () => void; drawer?: boolean; keyboardAware?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null)
   const start = useRef<number | null>(null)
   useEffect(() => {
     const dialog = ref.current
     dialog?.showModal()
-    return () => dialog?.close()
-  }, [])
-  return <dialog ref={ref} className={drawer ? 'dialog drawer' : 'dialog'} aria-label={title} onCancel={event => { event.preventDefault(); close() }}
+    const viewport = keyboardAware ? window.visualViewport : null
+    function fitViewport() {
+      if (!viewport || !dialog || viewport.scale !== 1) return
+      dialog.style.setProperty('--sheet-viewport-height', viewport.height + 'px')
+      dialog.style.setProperty('--sheet-keyboard-inset', Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) + 'px')
+    }
+    fitViewport()
+    viewport?.addEventListener('resize', fitViewport)
+    viewport?.addEventListener('scroll', fitViewport)
+    return () => {
+      viewport?.removeEventListener('resize', fitViewport)
+      viewport?.removeEventListener('scroll', fitViewport)
+      dialog?.close()
+    }
+  }, [keyboardAware])
+  return <dialog ref={ref} data-keyboard-aware={keyboardAware || undefined} className={drawer ? 'dialog drawer' : 'dialog'} aria-label={title} onCancel={event => { event.preventDefault(); close() }}
     onClick={event => { if (event.target === event.currentTarget) { const rect = event.currentTarget.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) close() } }}>
     <div className="sheet-grab" aria-hidden="true"
       onPointerDown={event => {

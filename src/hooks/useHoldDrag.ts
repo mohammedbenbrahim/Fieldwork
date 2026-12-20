@@ -14,7 +14,16 @@ interface Gesture {
 }
 
 function hit(point: Point): DropTarget | null {
-  const node = document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>('[data-drop-zone]')
+  let node = document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>('[data-drop-zone]')
+  // The gap between cards is an insertion point, not the end of the lane.
+  if (node?.dataset.dropZone === 'lane') {
+    const stack = node.querySelector('.cards')
+    const bounds = stack?.getBoundingClientRect()
+    if (stack && bounds && point.y >= bounds.top && point.y <= bounds.bottom) {
+      const cards = Array.from(stack.querySelectorAll<HTMLElement>('.task-card'))
+      node = cards.find(card => card.getBoundingClientRect().bottom >= point.y) ?? cards.at(-1) ?? node
+    }
+  }
   const zone = node?.dataset.dropZone as DropTarget['zone'] | undefined
   const id = node?.dataset.dropId
   if (!node || !zone || !id) return null
@@ -41,10 +50,50 @@ export function useHoldDrag(options: {
     setActive({ item: gesture.item, point: gesture.point, target: target && callbacks.current.canDrop(gesture.item, target) ? target : null })
   }
 
+  const frame = useRef(0)
+  function scrollEdges() {
+    const gesture = current.current
+    if (!gesture?.active) return
+    const { x, y } = gesture.point
+    const element = document.elementFromPoint(x, y)
+    const stack = element?.closest<HTMLElement>('.page-nav')
+    const speed = (at: number, low: number, high: number) =>
+      at < low + 42 ? -9 : at > high - 42 ? 9 : 0
+    let moved = false
+    if (stack) {
+      const rect = stack.getBoundingClientRect()
+      const before = stack.scrollTop
+      stack.scrollBy({ top: speed(y, rect.top, rect.bottom), behavior: 'instant' })
+      moved = before !== stack.scrollTop
+    }
+    const board = element?.closest<HTMLElement>('.board')
+    if (board && board.scrollWidth > board.clientWidth) {
+      const rect = board.getBoundingClientRect()
+      const before = board.scrollLeft
+      board.scrollBy({ left: speed(x, rect.left, rect.right), behavior: 'instant' })
+      moved ||= before !== board.scrollLeft
+    }
+    if (!moved && !element?.closest('.sidebar')) {
+      const before = scrollY
+      window.scrollBy({ top: speed(y, 66, innerHeight - (innerWidth < 768 ? 78 : 0)), behavior: 'instant' })
+      moved = before !== scrollY
+    }
+    if (moved) paint(gesture)
+    frame.current = requestAnimationFrame(scrollEdges)
+  }
+  function activate(gesture: Gesture) {
+    if (current.current !== gesture || gesture.active) return
+    gesture.active = true
+    document.documentElement.classList.add('hold-dragging')
+    window.getSelection()?.removeAllRanges()
+    frame.current = requestAnimationFrame(scrollEdges)
+  }
+
   useEffect(() => {
     function finish(commit: boolean) {
       const gesture = current.current
       if (!gesture) return
+      cancelAnimationFrame(frame.current)
       clearTimeout(gesture.timer)
       current.current = null
       if (!gesture.active) return
@@ -60,8 +109,13 @@ export function useHoldDrag(options: {
       if (!gesture) return
       gesture.point = point
       if (!gesture.active) {
-        if (Math.hypot(point.x - gesture.origin.x, point.y - gesture.origin.y) > 9) finish(false)
-        return
+        const distance = Math.hypot(point.x - gesture.origin.x, point.y - gesture.origin.y)
+        if (gesture.touchId !== undefined) {
+          if (distance > 9) finish(false)
+          return
+        }
+        if (distance < 5) return
+        activate(gesture)
       }
       if (event.cancelable) event.preventDefault()
       paint(gesture)
@@ -80,6 +134,7 @@ export function useHoldDrag(options: {
       return Array.from(event.changedTouches).find(touch => touch.identifier === current.current?.touchId)
     }
     function touchMove(event: TouchEvent) {
+      if (event.touches.length > 1) return finish(false)
       const touch = trackedTouch(event)
       if (touch) move({ x: touch.clientX, y: touch.clientY }, event)
     }
@@ -109,6 +164,7 @@ export function useHoldDrag(options: {
     window.addEventListener('contextmenu', context)
     window.addEventListener('click', click, true)
     return () => {
+      cancelAnimationFrame(frame.current)
       if (current.current) clearTimeout(current.current.timer)
       document.documentElement.classList.remove('hold-dragging')
       window.removeEventListener('mousemove', mouseMove)
@@ -127,19 +183,17 @@ export function useHoldDrag(options: {
     if (current.current) return
     suppressClick.current = 0
     const gesture: Gesture = { item, point, origin: point, touchId, active: false, timer: 0 }
-    gesture.timer = window.setTimeout(() => {
+    if (touchId !== undefined) gesture.timer = window.setTimeout(() => {
       if (current.current !== gesture) return
-      gesture.active = true
-      document.documentElement.classList.add('hold-dragging')
-      window.getSelection()?.removeAllRanges()
+      activate(gesture)
       paint(gesture)
-    }, touchId === undefined ? 150 : 250)
+    }, 230)
     current.current = gesture
   }
 
   function source(item: DragItem) {
     function excluded(target: EventTarget | null) {
-      return target instanceof Element && Boolean(target.closest('input, select, textarea, [data-no-drag]'))
+      return target instanceof Element && Boolean(target.closest('input, select, textarea, a, [contenteditable], [data-no-drag], button:not(.card-title, .page-link, .calendar-task, .grip)'))
     }
     return {
       onMouseDown: (event: ReactMouseEvent) => {
@@ -151,6 +205,9 @@ export function useHoldDrag(options: {
       },
     }
   }
-  return { active, source }
+  function keyboardMove(item: DragItem, target: DropTarget) {
+    if (!current.current && callbacks.current.canDrop(item, target)) callbacks.current.drop(item, target)
+  }
+  return { active, source, keyboardMove }
 }
 export type HoldDrag = ReturnType<typeof useHoldDrag>
