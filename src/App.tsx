@@ -22,6 +22,7 @@ import { primaryViews } from './components/navigation'
 import Sidebar from './components/Sidebar'
 import TaskDrawer from './components/TaskDrawer'
 import TaskViews from './components/TaskViews'
+import Assistant from './components/Assistant'
 import { useDatabase } from './hooks/useDatabase'
 import { tagColors as colorOptions, statuses, type Database, type Page, type Priority, type SmartView, type Status, type TagColor, type Task, type View, type Workspace } from './types'
 import { backupLimit, clearDemo, dateKey, id, moveTask, newPage, newTask, parseBackup } from './utils/data'
@@ -326,6 +327,12 @@ export default function App() {
   function patchPage(id: string, patch: Pick<Partial<Page>, 'name' | 'emoji' | 'description'>) {
     setDatabase(data => ({ ...data, pages: data.pages.map(item => item.id === id ? { ...item, ...patch } : item) }))
   }
+  function assistantCreate(action: { title: string; folder?: string; priority?: 'low'|'medium'|'high'; dueDate?: string; subtasks?: string[] }) {
+    const destination = database.pages.find(p => p.name.toLowerCase() === action.folder?.toLowerCase()) ?? database.pages[0]
+    if (!destination) return
+    const task = { ...newTask(destination.id, action.title, 'To Do' as Status), priority: action.priority ? (action.priority[0].toUpperCase() + action.priority.slice(1)) as Priority : 'Medium' as Priority, due: action.dueDate ?? '', subtasks: (action.subtasks ?? []).map(title => ({ id: id(), title, done: false })) }
+    setDatabase(data => ({ ...data, tasks: [...data.tasks, task] }))
+  }
   function deletePageFromSidebar(item: Page) {
     setDatabase(data => ({ ...data, pages: data.pages.filter(p => p.id !== item.id && p.parentId !== item.id), tasks: data.tasks.filter(t => t.pageId !== item.id) }))
     if (page?.id === item.id) { setPageId(''); setSmart('today') }
@@ -494,7 +501,7 @@ export default function App() {
         <button aria-pressed={overlay === 'settings'} onClick={openSettings}><Settings size={20} /><span>Settings</span></button>
         <button className="mobile-quick-add" aria-label={database.pages.length ? 'New task' : 'New page'} onClick={() => database.pages.length ? addTask() : addPage()}><Plus size={25} /></button>
       </nav>}
-    </main>
+    </main><Assistant folders={pages.map(item => item.name)} create={assistantCreate} />
     {mobile && <div className="mobile-bottom-scrim" aria-hidden="true" />}
     <InstallBanner install={install} blocked={Boolean(overlay || task || folderTask || mobileSidebar || focusedTask)} />
     {task && <TaskDrawer key={task.id} task={task} knownTags={knownTags} tagColors={tagColors} addTag={(name, color) => setTaskTag(task.id, name, color)} pages={database.pages} workspaces={database.workspaces} move={destination => moveToFolder(task.id, destination)} focus={() => startFocus(task)} close={() => setTaskId('')} update={patch => updateTask(task.id, patch)} remove={() => { setDatabase(data => ({ ...data, tasks: data.tasks.filter(item => item.id !== task.id) })); setTaskId('') }} />}
