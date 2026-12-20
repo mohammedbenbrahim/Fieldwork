@@ -45,12 +45,37 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
   const [synced, setSynced] = useState(false)
   const [online, setOnline] = useState(navigator.onLine)
   const [signedInAccount, setSignedInAccount] = useState('')
+  const cloudUser = useRef<string>('')
+  const hydrated = useRef(false)
   useEffect(() => {
-    const listener = supabase?.auth.onAuthStateChange((_event, session) => {
-      setSignedInAccount(session ? accountCode(session.user.id) : '')
-    })
+    const load = async (userId: string) => {
+      if (!supabase) return
+      cloudUser.current = userId; hydrated.current = false; setSignedInAccount(accountCode(userId)); setUpdating(true)
+      try {
+        const { data, error } = await supabase.from('user_workspaces').select('data').eq('user_id', userId).maybeSingle()
+        if (error) throw error
+        if (data?.data) { const remote = data.data as Database; saveLocalDatabase(remote); latest.current = remote; acknowledged.current = remote; setDatabase(remote) }
+        else await supabase.from('user_workspaces').upsert({ user_id: userId, data: latest.current, updated_at: new Date().toISOString() })
+        hydrated.current = true; setSynced(true)
+      } catch { setMessage('Cloud workspace could not be loaded. Local data is safe.') } finally { setUpdating(false) }
+    }
+    void supabase?.auth.getSession().then(({ data }) => { if (data.session) void load(data.session.user.id) })
+    const listener = supabase?.auth.onAuthStateChange((_event, session) => { if (session) void load(session.user.id); else { cloudUser.current = ''; hydrated.current = false; setSignedInAccount(''); setSynced(false) } })
     return () => listener?.data.subscription.unsubscribe()
   }, [])
+
+  useEffect(() => {
+    if (!supabase || !cloudUser.current || !hydrated.current || !navigator.onLine) return
+    const client = supabase
+    const timer = window.setTimeout(async () => {
+      setUpdating(true)
+      const { error } = await client.from('user_workspaces').upsert({ user_id: cloudUser.current, data: database, updated_at: new Date().toISOString() })
+      setUpdating(false)
+      if (!error) { acknowledged.current = database; setSynced(true) }
+      else setMessage('Cloud save failed. Local changes are kept.')
+    }, 1000)
+    return () => window.clearTimeout(timer)
+  }, [database])
 
   function setPairing(value: Pairing | null) {
     pairing.current = value
