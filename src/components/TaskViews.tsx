@@ -1,5 +1,5 @@
 import InlineTask from './InlineTask'
-import { useState } from 'react'
+import { useState, type KeyboardEvent } from 'react'
 import SwipeTask, { type TaskActions } from './SwipeTask'
 import { CalendarDays, Check, ChevronLeft, ChevronRight, CircleCheck, FolderInput, GripVertical, Play, Plus, SignalHigh } from 'lucide-react'
 import { priorities, statuses, type Priority, type Status, type TagColor, type Task, type View } from '../types'
@@ -16,6 +16,9 @@ function Tags({ tags, colors, filter }: { tags: string[]; colors: Record<string,
 }
 
 interface Props {
+  today: string
+  runningTaskId?: string
+  filtering: boolean
   tasks: Task[]
   view: View
   open: (task: Task) => void
@@ -30,7 +33,8 @@ interface Props {
   filterTag: (tag: string) => void
   addInline: (title: string, status: Status, tags: string[], priority: Priority) => void
 }
-export default function TaskViews({ tasks, view, open, add, update, drag, folder, focus, swipe, tagColors, knownTags, filterTag, addInline }: Props) {
+export default function TaskViews({ today, runningTaskId, filtering, tasks, view, open, add, update, drag, folder, focus, swipe, tagColors, knownTags, filterTag, addInline }: Props) {
+  const [announcement, announce] = useState('')
   const [month, setMonth] = useState(() => new Date())
   const [inlineRequest, setInlineRequest] = useState<Partial<Record<Status, number>>>({})
   const target = drag.active?.target
@@ -52,30 +56,53 @@ export default function TaskViews({ tasks, view, open, add, update, drag, folder
     </label>
   }
   function focusButton(task: Task) {
-    return <button className="button secondary focus-shortcut" data-no-drag aria-label={'Start focus on ' + task.title} onClick={() => focus(task)}><Play size={13}/> 25m</button>
+    return <button className="button secondary focus-shortcut" data-running={runningTaskId === task.id || undefined} data-no-drag aria-label={'Start focus on ' + task.title} onClick={() => focus(task)}><Play size={13}/> 25m</button>
   }
   function moveButton(task: Task) {
     return <button className="icon task-folder" data-no-drag title="Move to folder" aria-label={'Move ' + task.title + ' to folder'} onClick={() => folder(task)}><FolderInput size={17} /></button>
   }
 
-  if (view === 'board') return <div className="board">{statuses.map(status => {
+  function moveWithKeys(event: KeyboardEvent, task: Task, cards: Task[]) {
+    if (!event.altKey || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return
+    event.preventDefault()
+    const forward = event.key === 'ArrowDown' || event.key === 'ArrowRight'
+    const step = forward ? 1 : -1
+    const horizontal = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
+    const next = horizontal ? statuses[statuses.indexOf(task.status) + step] : task.status
+    const index = cards.indexOf(task) + step
+    const anchor = cards[index]
+    if (!next || (!horizontal && !anchor)) return
+    drag.keyboardMove({ kind: 'task', id: task.id, title: task.title }, horizontal
+      ? { zone: 'lane', id: next, position: 'inside' }
+      : { zone: 'task', id: anchor.id, position: forward ? 'after' : 'before' })
+    announce(task.title + ' moved to ' + next + ', position ' + (horizontal ? tasks.filter(t => t.status === next).length + 1 : index + 1))
+    requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.board [data-drop-id="' + CSS.escape(task.id) + '"] .card-title')?.focus())
+  }
+
+  if (view === 'board') return <div className="board"><span className="sr-only" role="status">{announcement}</span>{statuses.map(status => {
     const cards = tasks.filter(task => task.status === status)
-    return <section className={'lane ' + (target?.zone === 'lane' && target.id === status ? 'drop-target' : '')} key={status} aria-label={status} data-drop-zone="lane" data-drop-id={status}>
+    const highlighted = target?.zone === 'lane' ? target.id === status : target?.zone === 'task' && cards.some(card => card.id === target.id)
+    return <section className={'lane ' + (highlighted ? 'drop-target' : '')} key={status} aria-label={status} data-drop-zone="lane" data-drop-id={status}>
       <header className="lane-header"><h2 className={'status-pill ' + statusClass(status)}><span className={'status-dot ' + statusClass(status)} />{status}</h2><span className="count">{cards.length}</span><button className="icon lane-plus" data-no-drag title={'Add task in ' + status} onClick={() => setInlineRequest(requests => ({ ...requests, [status]: (requests[status] ?? 0) + 1 }))}><Plus size={16} /></button></header>
       <div className="cards">{cards.map(task => {
         const done = task.subtasks.filter(subtask => subtask.done).length
         return <article key={task.id} className={'task-card' + (task.status === 'Done' ? ' is-complete' : '')} {...taskDrag(task)}>
           <SwipeTask task={task} actions={swipe}>
-          <div className="task-heading">{completion(task)}<button className="card-title" onClick={() => open(task)}>{task.title}</button>{moveButton(task)}</div>
+          <div className="task-heading">{completion(task)}<button className="card-title" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
+            title="Alt + arrow keys to move or reorder" onKeyDown={event => moveWithKeys(event, task, cards)} onClick={() => open(task)}>{task.title}</button>{moveButton(task)}</div>
           <Tags tags={task.tags} colors={tagColors} filter={filterTag} />
           <footer className="card-meta"><span className={'priority ' + task.priority.toLowerCase()}><SignalHigh size={14} />{task.priority}</span>
-            {task.due && <span className="date-badge"><CalendarDays size={13} />{formatDue(task.due)}{task.dueTime && ' · ' + task.dueTime}</span>}
+            {task.due && <span className="date-badge" data-overdue={task.status !== 'Done' && task.due < today || undefined}><CalendarDays size={13} />{formatDue(task.due)}{task.dueTime && ' · ' + task.dueTime}</span>}
             {!!task.subtasks.length && <span title="Checklist progress"><CircleCheck size={13} />{done}/{task.subtasks.length}</span>}
             {focusButton(task)}
           </footer>
           </SwipeTask>
         </article>
       })}</div>
+      {!cards.length && <div className="lane-empty">
+        <strong>{filtering ? 'No matching tasks' : 'No tasks yet'}</strong>
+        <span>{filtering ? 'Try changing your filters' : 'Drag a task here or select + Add task'}</span>
+      </div>}
       <InlineTask request={inlineRequest[status]} status={status} known={knownTags} colors={tagColors} add={addInline} />
     </section>
   })}</div>

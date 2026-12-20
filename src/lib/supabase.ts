@@ -8,7 +8,9 @@ const key = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim()
 function configuredClient() {
   if (!url || !key || !/^https:\/\//i.test(url)) return null
   try {
-    return createClient(url, key, {
+    const endpoint = new URL(url)
+    if (endpoint.username || endpoint.password || endpoint.pathname !== '/' || endpoint.search || endpoint.hash) return null
+    return createClient(endpoint.origin, key, {
       auth: { persistSession: true, detectSessionInUrl: false, autoRefreshToken: true },
     })
   } catch {

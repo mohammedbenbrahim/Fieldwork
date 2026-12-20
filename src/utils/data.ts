@@ -1,6 +1,8 @@
 import { validTagColor } from './tags'
 import { priorities, recurrences, statuses, type Database, type Page, type Status, type Task } from '../types'
 
+const defaultWorkspaceName = 'Fieldwork'
+
 export const id = () => crypto.randomUUID()
 export function dateKey(date: Date) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
@@ -42,7 +44,7 @@ export function demoData(): Database {
   add('research', 'Summarize discovery interviews', 'To Do', 'High', 'Research', 8)
   add('operations', 'Prepare the weekly agenda', 'To Do', 'Medium', 'Team', 3)
   add('weekend', 'Plan a balcony herb garden', 'To Do', 'Low', 'Home', 5)
-  return { version: 1, theme: 'dark', workspaces: [{ id: 'studio', name: 'Studio North', demo: true }, { id: 'personal', name: 'Personal', demo: true }], pages: pages.map(page => ({ ...page, demo: true })), tasks }
+  return { version: 1, theme: 'dark', workspaces: [{ id: 'studio', name: defaultWorkspaceName, demo: true }, { id: 'personal', name: 'Personal', demo: true }], pages: pages.map(page => ({ ...page, demo: true })), tasks }
 }
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -50,11 +52,16 @@ function record(value: unknown): value is Record<string, unknown> {
 }
 const string = (value: unknown): value is string => typeof value === 'string'
 const rows = (value: unknown): value is Record<string, unknown>[] => Array.isArray(value) && value.every(record)
-const identity = (value: Record<string, unknown>) => string(value.id) && value.id.length > 0
+const identity = (value: Record<string, unknown>) => string(value.id) && value.id.length > 0 && value.id.length <= 160 && !/[\x00-\x1f]/.test(value.id)
 const unique = (values: Record<string, unknown>[]) => new Set(values.map(value => value.id)).size === values.length
 
+export const backupLimit = 8_000_000
 export function parseBackup(raw: string): Database {
-  const data: unknown = JSON.parse(raw)
+  if (raw.length > backupLimit) throw new Error('Backup exceeds the size limit.')
+  const data: unknown = JSON.parse(raw, (key, value) => {
+    if (['__proto__', 'prototype', 'constructor'].includes(key)) throw new Error('Invalid backup key.')
+    return value
+  })
   if (!record(data) || data.version !== 1 || (data.theme !== 'dark' && data.theme !== 'light') ||
     !rows(data.workspaces) || !rows(data.pages) || !rows(data.tasks)) throw new Error('Choose a valid Fieldwork backup.')
   if (data.tagColors !== undefined && (!record(data.tagColors) ||
@@ -75,8 +82,8 @@ export function parseBackup(raw: string): Database {
   const pageMap = new Map(pages.map(page => [page.id, page]))
   if (!workspaces.length || ![workspaces, pages, tasks].every(unique) ||
     ![...workspaces, ...pages, ...tasks].every(row => identity(row) && (row.demo === undefined || typeof row.demo === 'boolean')) ||
-    !workspaces.every(workspace => string(workspace.name) && workspace.name.trim()) ||
-    !pages.every(page => workspaceIds.has(page.workspaceId) && string(page.name) && page.name.trim() &&
+    !workspaces.every(workspace => string(workspace.name) && workspace.name.trim() && (workspace.tags === undefined || (Array.isArray(workspace.tags) && workspace.tags.every(tag => string(tag) && tag.length <= 40)))) ||
+    !pages.every(page => workspaceIds.has(page.workspaceId) && (page.favorite === undefined || typeof page.favorite === 'boolean') && string(page.name) && page.name.trim() &&
       string(page.emoji) && string(page.description) && (page.parentId === null || (string(page.parentId) && pageMap.get(page.parentId)?.workspaceId === page.workspaceId))) ||
     !tasks.every(task => pageMap.has(task.pageId) && string(task.title) && task.title.trim() &&
       statuses.some(status => status === task.status) && priorities.some(priority => priority === task.priority) &&
@@ -95,7 +102,7 @@ export function parseBackup(raw: string): Database {
     const seen = new Set([page.id])
     let parentId = page.parentId
     while (parentId !== null) {
-      if (seen.has(parentId)) throw new Error('The backup contains a page hierarchy loop.')
+      if (seen.size >= 64 || seen.has(parentId)) throw new Error('The backup contains a page hierarchy loop.')
       seen.add(parentId)
       parentId = pageMap.get(parentId)?.parentId ?? null
     }
@@ -108,13 +115,18 @@ export function parseBackup(raw: string): Database {
       let parentId = subtask.parentId
       while (parentId !== undefined) {
         const parent = byId.get(parentId)
-        if (!parent || seen.has(parentId)) throw new Error('The backup contains an invalid subtask hierarchy.')
+        if (!parent || seen.size >= 64 || seen.has(parentId)) throw new Error('The backup contains an invalid subtask hierarchy.')
         seen.add(parentId)
         parentId = parent.parentId
       }
     }
   }
-  return { ...data, tasks } as unknown as Database
+  const restoredWorkspaces = workspaces.map(workspace =>
+    workspace.id === 'studio' && workspace.demo && workspace.name === 'Studio North'
+      ? { ...workspace, name: defaultWorkspaceName }
+      : workspace
+  )
+  return { ...data, workspaces: restoredWorkspaces, tasks } as unknown as Database
 }
 
 function validDate(value: string) {
@@ -128,7 +140,7 @@ export function clearDemo(data: Database): Database {
   const pageIds = new Set(pages.map(page => page.id))
   const workspaces = data.workspaces.filter(workspace => !workspace.demo || pages.some(page => page.workspaceId === workspace.id))
   return { ...data, tasks, pages: pages.map(page => ({ ...page, demo: false, parentId: page.parentId && pageIds.has(page.parentId) ? page.parentId : null })),
-    workspaces: workspaces.length ? workspaces.map(workspace => ({ ...workspace, demo: false })) : [{ id: id(), name: 'My workspace' }],
+    workspaces: workspaces.length ? workspaces.map(workspace => ({ ...workspace, demo: false })) : [{ id: id(), name: defaultWorkspaceName }],
   }
 }
 

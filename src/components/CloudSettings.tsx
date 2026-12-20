@@ -12,13 +12,13 @@ export default function CloudSettings({ sync }: { sync: CloudSync }) {
   const accountLinked = isAccountCode(sync.code)
   const section = <section>
     <div className="section-head"><h3>{accountLinked ? 'Account sync' : 'Private sync code'}</h3><span aria-live="polite">{sync.status}</span></div>
-    {!sync.configured ? <p>Cloud sync needs a Supabase project. Your work is saved on this device.</p> : <>
+    {!sync.configured ? <p>Cloud sync needs a Supabase project. Your work is saved on this device.</p> : !sync.signedIn ? <p>Sign in from Account to sync across devices.</p> : <>
       {!sync.canSync && <p>Resolve the browser storage warning before syncing.</p>}
       {isAccountCode(sync.code) ? <>
         <p>Sync is linked to an account. Sign in with the same email on your other devices.</p>
         <button className="button secondary" disabled={sync.busy} onClick={sync.disconnect}>Disconnect this device</button>
       </> : sync.code ? <>
-        <p>Share this private code only with devices you want to grant access to your workspace.</p>
+        <p>Use this code only on devices signed in to the same account.</p>
         <div className="sync-code">
           <input aria-label="Private sync code" readOnly type="password" value={sync.code} onFocus={event => event.currentTarget.select()} />
           <button className="button secondary" onClick={async () => {

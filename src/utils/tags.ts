@@ -2,7 +2,10 @@ import { tagColors, type TagColor, type Task } from '../types'
 
 export const tagKey = (name: string) => name.trim().toLocaleLowerCase()
 export const validTagColor = (value: unknown): value is TagColor => tagColors.some(color => color === value)
-export const tagName = (name: string) => name.trim().replace(/\s+/g, ' ').slice(0, 40)
+export function tagName(name: string) {
+  const clean = name.trim().replace(/\s+/g, ' ').slice(0, 40)
+  return ['__proto__', 'constructor', 'prototype'].includes(tagKey(clean)) ? '' : clean
+}
 
 export function uniqueTags(names: string[]) {
   const values = new Map<string, string>()

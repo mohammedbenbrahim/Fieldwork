@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { ChevronDown, ChevronUp, IndentDecrease, IndentIncrease, Play, Plus, Trash2 } from 'lucide-react'
 import Markdown from 'react-markdown'
-import { linkPlainUrls } from '../utils/markdown'
+import { linkPlainUrls, safeNoteUrl } from '../utils/markdown'
 import { priorities, recurrences, statuses, type Page, type Subtask, type TagColor, type Task, type Workspace } from '../types'
 import { recurrenceLabel } from '../utils/schedule'
 import { id } from '../utils/data'
@@ -79,7 +79,7 @@ export default function TaskDrawer({ task, close, update, remove, pages, workspa
       <form className="check-row" onSubmit={addSubtask}><input aria-label="New checklist item" placeholder="Add a checklist item…" value={subtask} onChange={event => setSubtask(event.target.value)} /><button className="icon" title="Add checklist item"><Plus size={16} /></button></form>
     </section>
     <section className="drawer-section"><div className="section-head"><h3>Notes</h3><button className="button secondary" onClick={() => setPreview(!preview)}>{preview ? 'Edit Markdown' : 'Preview Markdown'}</button></div>
-      {preview ? <div className="markdown"><Markdown remarkPlugins={[linkPlainUrls]}>{task.notes || 'No notes yet.'}</Markdown></div> : <textarea aria-label="Markdown notes" placeholder="Write notes in Markdown…" value={task.notes} onChange={event => update({ notes: event.target.value })} />}
+      {preview ? <div className="markdown"><Markdown skipHtml urlTransform={safeNoteUrl} components={{ img: ({ alt }) => <span>{alt}</span> }} remarkPlugins={[linkPlainUrls]}>{task.notes || 'No notes yet.'}</Markdown></div> : <textarea aria-label="Markdown notes" placeholder="Write notes in Markdown…" value={task.notes} onChange={event => update({ notes: event.target.value })} />}
     </section>
     <div className="dialog-actions">{deleting && <button className="button secondary" onClick={() => setDeleting(false)}>Cancel</button>}<button className="button danger" onClick={() => deleting ? remove() : setDeleting(true)}><Trash2 size={15} />{deleting ? 'Confirm deletion' : 'Delete task'}</button></div>
   </Dialog>
