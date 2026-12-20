@@ -349,8 +349,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
     padding: 23px max(16px, env(safe-area-inset-right)) calc(112px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   }
   .project-intro { gap: 13px; }
+  .project-intro > div:first-child { width: 100%; }
+  .project-intro .page-subtitle { justify-content: flex-start; text-align: left; padding-left: 0; }
   .project-icon { width: 52px; height: 52px; margin-bottom: 11px; }
-  .progress-summary { width: 100%; max-width: 240px; padding: 7px 11px; }
+  .progress-summary { width: 100%; max-width: none; flex: 0 1 auto; padding: 7px 11px; }
   .project-intro p { margin-top: 6px; }
   .toolbar { margin: 16px 0 13px; }
   .views { display: none; }
@@ -359,7 +361,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
     position: fixed; z-index: 2; display: flex; align-items: center; gap: 3px;
     left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right));
     bottom: calc(12px + env(safe-area-inset-bottom)); max-width: 420px; margin-inline: auto;
-    padding: 5px; border-radius: 40px; background: var(--glass-strong);
+    padding: 6px 8px; border-radius: 40px; background: var(--glass-strong);
   }
   .mobile-tabs button {
     display: flex; flex: 1 1 0; min-width: 44px; min-height: 52px;
@@ -678,6 +680,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .inline-task input, .tag-form input, .tag-form select { min-width: 0; width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--glass-control); }
 .inline-task-actions { display: flex; gap: 6px; }
 .list-add.inline-task { margin: 8px; }
+.list-empty-state { display: grid; gap: 8px; padding: 14px; }
+.list-empty-state .lane-empty { min-height: 150px; margin: 0; }
 .tag-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(75px, auto) auto; align-items: center; gap: 6px; margin-top: 8px; }
 .removable-tag { gap: 5px; }
 .board-tag { min-height: 24px; }
@@ -699,7 +703,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 @media (width < 768px) {
   .workspace-choice, .workspace-add, .legacy-sync summary { min-height: 44px; }
   .page-subtitle { min-height: 44px; }
-  .filter-chip { min-height: 44px; }
+  .filter-chip { min-height: 36px; padding: 6px 12px; font-size: 14px; }
   .board-tag { min-height: 29px; }
   .tag-form { grid-template-columns: minmax(0, 1fr) minmax(78px, .55fr) 44px; }
 }
@@ -937,7 +941,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .hold-dragging .board { scroll-snap-type: none; }
   .board .swipe-surface { touch-action: pan-x pan-y; }
   .sidebar-shell .sidebar { padding-top: calc(16px + env(safe-area-inset-top)); }
-  .mobile-tabs { bottom: 0; padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+  .mobile-tabs { bottom: calc(0.75rem + env(safe-area-inset-bottom)); }
   .dialog[data-keyboard-aware] {
     bottom: var(--sheet-keyboard-inset, 0px);
     max-height: min(92dvh, var(--sheet-viewport-height, 100dvh));

@@ -107,6 +107,10 @@ export default function TaskViews({ today, runningTaskId, filtering, tasks, view
     </section>
   })}</div>
 
+  if (view === 'table' && !tasks.length) return <div className="table-scroll list-empty-state">
+    <div className="lane-empty"><strong>{filtering ? 'No matching tasks' : 'No tasks yet'}</strong><span>{filtering ? 'Try changing your filters' : 'Tap + Add task to get started'}</span></div>
+    <InlineTask status="To Do" known={knownTags} colors={tagColors} add={addInline} extraClass="list-add" />
+  </div>
   if (view === 'table') return <div className="table-scroll"><table><thead><tr><th aria-label="Reorder" /><th>Task name</th><th>Status</th><th>Priority</th><th>Due date</th><th>Tags</th></tr></thead>
     <tbody>{tasks.map(task => <tr key={task.id} {...taskDrag(task)}>
       <td><span className="grip" title="Hold to reorder"><GripVertical size={17} /></span></td>
