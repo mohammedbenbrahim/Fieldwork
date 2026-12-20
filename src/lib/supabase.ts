@@ -11,7 +11,7 @@ function configuredClient() {
     const endpoint = new URL(url)
     if (endpoint.username || endpoint.password || endpoint.pathname !== '/' || endpoint.search || endpoint.hash) return null
     return createClient(endpoint.origin, key, {
-      auth: { persistSession: true, detectSessionInUrl: false, autoRefreshToken: true },
+      auth: { detectSessionInUrl: true, persistSession: true, autoRefreshToken: true },
     })
   } catch {
     return null

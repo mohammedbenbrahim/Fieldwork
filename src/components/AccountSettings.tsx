@@ -18,6 +18,7 @@ export default function AccountSettings({ sync }: { sync: CloudSync }) {
   const ownLink = user && sync.code === accountCode(user.id)
 
   useEffect(() => {
+    void supabase?.auth.getSession().then(({ data }) => { setUser(data.session?.user ?? null); setReady(true) })
     const listener = supabase?.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null)
       setReady(true)
