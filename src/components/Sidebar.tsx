@@ -2,7 +2,8 @@ import { primaryViews } from './navigation'
 import { canWrite, deviceKey } from '../lib/device'
 import { colorForTag, tagKey } from '../utils/tags'
 import WorkspaceSwitcher from './WorkspaceSwitcher'
-import { useEffect, useState, type ReactNode, type MouseEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type MouseEvent, type PointerEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { Star, ChevronDown, ChevronRight, Command, GripVertical, Moon, PanelLeftClose, Plus, Search, Settings, Sun } from 'lucide-react'
 import type { HoldDrag } from '../hooks/useHoldDrag'
 import type { Page, SmartView, TagColor, Workspace } from '../types'
@@ -62,7 +63,16 @@ export default function Sidebar(props: Props) {
   const [editing, setEditing] = useState<string | null>(null)
   const [editValue, setEditValue] = useState('')
   const [confirm, setConfirm] = useState<{ type: 'page'|'tag'; id: string } | null>(null)
-  function openMenu(event: MouseEvent, type: 'page'|'tag', id: string) { event.preventDefault(); event.stopPropagation(); setMenu({ type, id, x: Math.min(event.clientX, window.innerWidth - 230), y: Math.min(event.clientY, window.innerHeight - 220) }) }
+  const menuRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!menu) return
+    const close = (event: Event) => { if (event.type === 'pointerdown' && menuRef.current?.contains(event.target as Node)) return; setMenu(null) }
+    const key = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenu(null) }
+    document.addEventListener('pointerdown', close); document.addEventListener('keydown', key)
+    window.addEventListener('scroll', close, true); window.addEventListener('resize', close)
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', key); window.removeEventListener('scroll', close, true); window.removeEventListener('resize', close) }
+  }, [menu])
+  function openMenu(event: MouseEvent, type: 'page'|'tag', id: string) { event.preventDefault(); event.stopPropagation(); setMenu({ type, id, x: Math.max(8, Math.min(event.clientX, window.innerWidth - 238)), y: Math.max(8, Math.min(event.clientY, window.innerHeight - 228)) }) }
   function hold(event: PointerEvent, type: 'page'|'tag', id: string) { if (event.pointerType === 'mouse' || (event.target as HTMLElement).closest('button,input')) return; const timer = window.setTimeout(() => { navigator.vibrate?.(10); setMenu({ type, id, x: event.clientX, y: event.clientY }) }, 450); const clear = () => window.clearTimeout(timer); window.addEventListener('pointerup', clear, { once: true }); window.addEventListener('pointercancel', clear, { once: true }) }
   function beginRename(page: Page) { setEditing(page.id); setEditValue(page.name); setMenu(null) }
   function saveRename(page: Page) { const name = editValue.trim(); if (name && name !== page.name) props.renamePage?.(page, name); setEditing(null) }
@@ -163,7 +173,7 @@ export default function Sidebar(props: Props) {
       {active?.item.kind === 'page' && <div className="root-drop" data-drop-zone="root" data-drop-id={props.workspace.id}
         data-drop-position={destination?.zone === 'root' ? 'inside' : undefined}>Move to top level</div>}
     </nav>
-    {menu && <div className="sidebar-context-menu" style={{ left: menu.x, top: menu.y }} onClick={e => e.stopPropagation()}>{menu.type === 'page' && (() => { const item = props.pages.find(p => p.id === menu.id); return item && <><button onClick={() => beginRename(item)}>Rename</button><button onClick={() => { props.favorite(item); setMenu(null) }}>{item.favorite ? 'Unpin from Favorites' : 'Pin to Favorites'}</button><button onClick={() => { props.duplicatePage?.(item); setMenu(null) }}>Duplicate</button><button className="danger-text" onClick={() => { setConfirm({ type: 'page', id: item.id }); setMenu(null) }}>Delete</button></> })()}{menu.type === 'tag' && <><button onClick={() => { const next = window.prompt('Rename tag', menu.id); if (next?.trim()) props.renameTag?.(menu.id, next.trim()); setMenu(null) }}>Rename</button><button className="danger-text" onClick={() => { setConfirm({ type:'tag', id:menu.id }); setMenu(null) }}>Delete</button></>}</div>}
+    {menu && createPortal(<div ref={menuRef} className="sidebar-context-menu" style={{ left: menu.x, top: menu.y }} onPointerDown={e => e.stopPropagation()}>{menu.type === 'page' && (() => { const item = props.pages.find(p => p.id === menu.id); return item && <><button onClick={e => { e.stopPropagation(); beginRename(item) }}>Rename</button><button onClick={e => { e.stopPropagation(); props.favorite(item); setMenu(null) }}>{item.favorite ? 'Unpin from Favorites' : 'Pin to Favorites'}</button><button onClick={e => { e.stopPropagation(); props.duplicatePage?.(item); setMenu(null) }}>Duplicate</button><button className="danger-text" onClick={e => { e.stopPropagation(); setConfirm({ type: 'page', id: item.id }); setMenu(null) }}>Delete</button></> })()}{menu.type === 'tag' && <><button onClick={e => { e.stopPropagation(); const next = window.prompt('Rename tag', menu.id); if (next?.trim()) props.renameTag?.(menu.id, next.trim()); setMenu(null) }}>Rename</button><button className="danger-text" onClick={e => { e.stopPropagation(); setConfirm({ type:'tag', id:menu.id }); setMenu(null) }}>Delete</button></>}</div>, document.body)}
     {confirm && <div className="sidebar-confirm"><div><strong>Delete this item?</strong><p>This cannot be undone.</p><div className="dialog-actions"><button className="button secondary" onClick={() => setConfirm(null)}>Cancel</button><button className="button danger" onClick={() => { if (confirm.type === 'page') props.deletePage?.(props.pages.find(p => p.id === confirm.id)!); else props.deleteTag?.(confirm.id); setConfirm(null) }}>Delete</button></div></div></div>}
     <div className="sidebar-footer"><button onClick={props.settings}><Settings size={17} /> Settings</button><button onClick={props.theme}>{props.dark ? <Sun size={17} /> : <Moon size={17} />} {props.dark ? 'Light mode' : 'Dark mode'}</button></div>
   </aside>
