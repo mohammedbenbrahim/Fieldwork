@@ -72,7 +72,7 @@ export default function AccountSettings({ sync }: { sync: CloudSync }) {
     }
   }
 
-  async function google() { if (!supabase || busy) return; setBusy(true); setNotice(''); const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } }); if (error) setNotice('Could not continue with Google. Try again shortly.'); setBusy(false) }
+  async function google() { if (!supabase || busy) return; setBusy(true); setNotice(''); const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin, scopes: 'openid email profile', queryParams: { prompt: 'select_account' } } }); if (error) setNotice('Could not continue with Google. Try again shortly.'); setBusy(false) }
   async function resetPassword() { if (!supabase || !email.trim()) { setNotice('Enter your email address first.'); return }; setBusy(true); const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin }); setNotice(error ? 'Could not send a reset email.' : 'Check your email for a password reset link.'); setBusy(false) }
   if (!supabase) return <section><h3>Account</h3><p>Email sign-in is unavailable on this version of Fieldwork. Your workspace is saved on this device.</p></section>
   return <section>
