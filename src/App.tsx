@@ -453,9 +453,9 @@ export default function App() {
     <main inert={mobile && sidebar}>
       <header className="topbar">{(mobile || !sidebar) && <button className="icon" title="Open sidebar" aria-expanded={sidebar} aria-controls="workspace-sidebar" onClick={() => setSidebar(true)}>{mobile ? <Menu size={21} /> : <PanelLeft size={19} />}</button>}
         <div className="breadcrumb"><span>{workspace.name}</span>{(smart || page) && <><ChevronRight size={14} /><strong>{smart ? smartName : page?.name}</strong></>}</div>
-        <span className="sync-status" data-status={sync.status} role="status" title={sync.status}><span>{sync.status}</span></span>
+        <div className="header-actions"><span className="sync-status" data-status={sync.status} role="status" title={sync.status}><span>{sync.status}</span></span>
         {authUser ? (() => { const name = String(authUser.user_metadata?.full_name || authUser.email || 'User'); const avatar = authUser.user_metadata?.avatar_url || authUser.user_metadata?.picture; return <button className="account-avatar-button" aria-label="Open account settings" title={name} onClick={() => setOverlay('account')}>{avatar && !avatarError ? <img src={avatar} alt={name} referrerPolicy="no-referrer" onError={() => setAvatarError(true)} /> : <span>{name.slice(0, 1).toUpperCase()}</span>}</button> })() : <button className="button secondary account-button" onClick={() => setOverlay('account')}>Account</button>}
-        {!smart && page && <button className="icon" title="Edit page details" onClick={() => setOverlay('edit-page')}><Ellipsis size={21} /></button>}
+        {!smart && page && <button className="icon" title="Edit page details" onClick={() => setOverlay('edit-page')}><Ellipsis size={21} /></button>}</div>
       </header>
       <div className="content">
         {warning && <p className="warning" role="status">{warning}</p>}
