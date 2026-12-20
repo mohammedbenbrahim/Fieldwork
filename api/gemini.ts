@@ -1,0 +1,25 @@
+import { GoogleGenAI, Type } from '@google/genai'
+
+type Action = 'breakdown' | 'parse_task'
+export default async function handler(req: { method?: string; body?: unknown }, res: { status: (code: number) => { json: (body: unknown) => void } }) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
+  const key = process.env.GEMINI_API_KEY
+  if (!key) return res.status(503).json({ error: 'AI service is not configured.' })
+  try {
+    const body = (typeof req.body === 'string' ? JSON.parse(req.body) : req.body) as { action?: Action; payload?: Record<string, unknown> }
+    if (body.action !== 'breakdown' && body.action !== 'parse_task') return res.status(400).json({ error: 'Invalid action.' })
+    const ai = new GoogleGenAI({ apiKey: key })
+    const schema = body.action === 'breakdown'
+      ? { type: Type.OBJECT, properties: { subtasks: { type: Type.ARRAY, items: { type: Type.STRING } } }, required: ['subtasks'] }
+      : { type: Type.OBJECT, properties: { title: { type: Type.STRING }, priority: { type: Type.STRING, enum: ['low', 'medium', 'high'] }, dueDate: { type: Type.STRING }, folder: { type: Type.STRING } }, required: ['title'] }
+    const prompt = body.action === 'breakdown'
+      ? `Break this task into 3 to 5 concrete actionable subtasks. Task: ${String(body.payload?.title ?? '')}\nDescription: ${String(body.payload?.description ?? '')}`
+      : `Parse this task sentence into fields. Use an ISO date only when a due date is explicit. Choose a folder only from this list: ${JSON.stringify(body.payload?.folders ?? [])}. Input: ${String(body.payload?.input ?? '')}`
+    const response = await ai.models.generateContent({ model: process.env.GEMINI_MODEL || 'gemini-3.8-flash', contents: prompt, config: { responseMimeType: 'application/json', responseSchema: schema } })
+    return res.status(200).json(JSON.parse(response.text ?? '{}'))
+  } catch (error) {
+    const message = String(error)
+    if (message.includes('429') || message.toLowerCase().includes('rate')) return res.status(429).json({ error: 'Rate limit reached. Please try again in a moment.' })
+    return res.status(500).json({ error: 'Unable to reach the AI service.' })
+  }
+}

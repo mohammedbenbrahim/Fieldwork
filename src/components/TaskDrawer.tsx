@@ -8,6 +8,7 @@ import { id } from '../utils/data'
 import Dialog from './Dialog'
 import TagEditor from './TagEditor'
 import { tagKey } from '../utils/tags'
+import { breakdownTask } from '../lib/ai'
 
 export default function TaskDrawer({ task, close, update, remove, pages, workspaces, move, focus, knownTags, tagColors, addTag }: {
   task: Task; close: () => void; update: (patch: Partial<Task>) => void; remove: () => void
@@ -17,6 +18,16 @@ export default function TaskDrawer({ task, close, update, remove, pages, workspa
   const [preview, setPreview] = useState(false)
   const [subtask, setSubtask] = useState('')
   const [deleting, setDeleting] = useState(false)
+  const [aiBusy, setAiBusy] = useState(false)
+  const [aiMessage, setAiMessage] = useState('')
+  async function breakDown() {
+    setAiBusy(true); setAiMessage('')
+    try {
+      const titles = await breakdownTask(task.title, task.notes)
+      update({ subtasks: [...task.subtasks, ...titles.map(title => ({ id: id(), title, done: false }))] })
+      setAiMessage(titles.length ? 'Subtasks added.' : 'No subtasks were suggested.')
+    } catch (error) { setAiMessage(error instanceof Error ? error.message : 'AI request failed.') } finally { setAiBusy(false) }
+  }
   function addSubtask(event: FormEvent) {
     event.preventDefault()
     if (!subtask.trim()) return
@@ -74,7 +85,7 @@ export default function TaskDrawer({ task, close, update, remove, pages, workspa
     <TagEditor tags={task.tags} known={knownTags} colors={tagColors} add={addTag}
       remove={name => update({ tags: task.tags.filter(tag => tagKey(tag) !== tagKey(name)) })} />
     <section className="drawer-section"><div className="section-head"><button className="button secondary" onClick={focus}><Play size={15}/> 25m Focus</button><span>{task.focusedMinutes} min focused</span></div></section>
-    <section className="drawer-section"><div className="section-head"><h3>Subtasks</h3><span>{task.subtasks.filter(item => item.done).length}/{task.subtasks.length} complete</span></div>
+    <section className="drawer-section"><div className="section-head"><h3>Subtasks</h3><button className="button secondary" disabled={aiBusy} onClick={breakDown}>{aiBusy ? '✨ Thinking…' : '✨ Break down with AI'}</button><span>{task.subtasks.filter(item => item.done).length}/{task.subtasks.length} complete</span></div>{aiMessage && <p className="capture-hint" role="status">{aiMessage}</p>}
       {checklist()}
       <form className="check-row" onSubmit={addSubtask}><input aria-label="New checklist item" placeholder="Add a checklist item…" value={subtask} onChange={event => setSubtask(event.target.value)} /><button className="icon" title="Add checklist item"><Plus size={16} /></button></form>
     </section>

@@ -4,6 +4,7 @@ import type { Page, TagColor, Workspace } from '../types'
 import { colorForTag, tagKey, takeTagTokens, uniqueTags } from '../utils/tags'
 import { formatDue } from '../utils/data'
 import { parseCapture, recurrenceLabel, type Capture } from '../utils/schedule'
+import { parseNaturalLanguageTask } from '../lib/ai'
 
 export default function QuickCapture({ pages, workspaces, pageId, due, seed = '', save, close, known, colors }: {
   pages: Page[]; workspaces: Workspace[]; pageId: string; due: string; seed?: string
@@ -13,6 +14,19 @@ export default function QuickCapture({ pages, workspaces, pageId, due, seed = ''
   const [selected, setSelected] = useState(pageId)
   const [suggestion, setSuggestion] = useState(0)
   const [pickedTags, setPickedTags] = useState<string[]>([])
+  const [aiBusy, setAiBusy] = useState(false)
+  const [aiMessage, setAiMessage] = useState('')
+  async function parseWithAi() {
+    if (!text.trim()) return
+    setAiBusy(true); setAiMessage('')
+    try {
+      const parsed = await parseNaturalLanguageTask(text, pages.map(page => page.name))
+      const priorityToken = parsed.priority && parsed.priority !== 'medium' ? ` !${parsed.priority}` : ''
+      setText(`${parsed.title || text}${parsed.dueDate ? ` ${parsed.dueDate}` : ''}${priorityToken}`)
+      if (parsed.folder) { const folder = pages.find(page => page.name.toLowerCase() === parsed.folder?.toLowerCase()); if (folder) setSelected(folder.id) }
+      setAiMessage('AI fields applied. Review before creating.')
+    } catch (error) { setAiMessage(error instanceof Error ? error.message : 'AI request failed.') } finally { setAiBusy(false) }
+  }
   const match = text.match(/(?:^|\s)#(?:"([^"]*)|([^\s#"!]*))$/)
   const term = (match?.[1] ?? match?.[2])?.toLowerCase()
   const folderMatches = term === undefined ? [] : pages.filter(page => page.name.toLowerCase().includes(term)).slice(0, 4)
@@ -39,6 +53,7 @@ export default function QuickCapture({ pages, workspaces, pageId, due, seed = ''
     if (canSave) save(capture, tags)
   }}>
     <label htmlFor="quick-task">Task name</label>
+    <button type="button" className="button secondary ai-parse" disabled={aiBusy || !text.trim()} onClick={parseWithAi}>{aiBusy ? '✨ Parsing…' : '✨ AI Parse'}</button>
     <input id="quick-task" autoFocus autoComplete="off" maxLength={500} placeholder={'Write a task, e.g. Review budget tomorrow 2pm !high'} value={text}
       aria-controls={suggestions.length ? 'folder-suggestions' : undefined}
       onChange={event => { setText(event.target.value); setSuggestion(0) }}
@@ -58,6 +73,7 @@ export default function QuickCapture({ pages, workspaces, pageId, due, seed = ''
         <span className={option.color ? "tag" : undefined} data-color={option.color}>{option.label}</span><small>{option.detail}</small>
       </button>)}
     </div>}
+    {aiMessage && <p className="capture-hint" role="status">{aiMessage}</p>}
     {!suggestions.length && capture.invalidFolder && <p className="capture-hint">Choose a matching folder. Put multi-word folder names in quotes or select a suggestion.</p>}
     <div className="capture-pills" aria-live="polite">
       {folder && <span className="capture-pill folder-pill"><Folder size={14} /><span className="pill-label" title={folder.name}>{folder.name}</span></span>}
