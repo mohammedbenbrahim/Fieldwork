@@ -26,6 +26,7 @@ import Assistant from './components/Assistant'
 import { useDatabase } from './hooks/useDatabase'
 import { tagColors as colorOptions, statuses, type Database, type Page, type Priority, type SmartView, type Status, type TagColor, type Task, type View, type Workspace } from './types'
 import { backupLimit, clearDemo, dateKey, id, moveTask, newPage, newTask, parseBackup } from './utils/data'
+import { supabase } from './lib/supabase'
 
 type Overlay = 'new-tag' | 'search' | 'settings' | 'account' | 'new-task' | 'new-page' | 'edit-page' | 'new-workspace' | 'rename-workspace' | 'delete-workspace' | 'page-icon' | null
 const views = [{ id: 'table', name: 'List', Icon: List }, { id: 'board', name: 'Board', Icon: Columns3 }, { id: 'calendar', name: 'Calendar', Icon: CalendarDays }] as const
@@ -43,6 +44,9 @@ export default function App() {
   const { database, setDatabase, commitMove, warning } = useDatabase()
   const sync = useCloudSync(database, setDatabase, !warning)
   const install = useInstallPrompt()
+  const [authUser, setAuthUser] = useState<import('@supabase/supabase-js').User | null>(null)
+  const [avatarError, setAvatarError] = useState(false)
+  useEffect(() => { void supabase?.auth.getSession().then(({ data }) => setAuthUser(data.session?.user ?? null)); const listener = supabase?.auth.onAuthStateChange((_event, session) => { setAuthUser(session?.user ?? null); setAvatarError(false) }); return () => listener?.data.subscription.unsubscribe() }, [])
   const [workspaceId, setWorkspaceId] = useState('')
   const [pageId, setPageId] = useState(() => new URLSearchParams(location.search).get('page') ?? '')
   const [smart, setSmart] = useState(readSmartView)
@@ -450,7 +454,7 @@ export default function App() {
       <header className="topbar">{(mobile || !sidebar) && <button className="icon" title="Open sidebar" aria-expanded={sidebar} aria-controls="workspace-sidebar" onClick={() => setSidebar(true)}>{mobile ? <Menu size={21} /> : <PanelLeft size={19} />}</button>}
         <div className="breadcrumb"><span>{workspace.name}</span>{(smart || page) && <><ChevronRight size={14} /><strong>{smart ? smartName : page?.name}</strong></>}</div>
         <span className="sync-status" data-status={sync.status} role="status" title={sync.status}><span>{sync.status}</span></span>
-        <button className="button secondary account-button" onClick={() => setOverlay('account')}>Account</button>
+        {authUser ? (() => { const name = String(authUser.user_metadata?.full_name || authUser.email || 'User'); const avatar = authUser.user_metadata?.avatar_url || authUser.user_metadata?.picture; return <button className="account-avatar-button" aria-label="Open account settings" title={name} onClick={() => setOverlay('account')}>{avatar && !avatarError ? <img src={avatar} alt={name} referrerPolicy="no-referrer" onError={() => setAvatarError(true)} /> : <span>{name.slice(0, 1).toUpperCase()}</span>}</button> })() : <button className="button secondary account-button" onClick={() => setOverlay('account')}>Account</button>}
         {!smart && page && <button className="icon" title="Edit page details" onClick={() => setOverlay('edit-page')}><Ellipsis size={21} /></button>}
       </header>
       <div className="content">
