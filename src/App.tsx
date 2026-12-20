@@ -501,7 +501,7 @@ export default function App() {
         <button aria-pressed={overlay === 'settings'} onClick={openSettings}><Settings size={20} /><span>Settings</span></button>
         <button className="mobile-quick-add" aria-label={database.pages.length ? 'New task' : 'New page'} onClick={() => database.pages.length ? addTask() : addPage()}><Plus size={25} /></button>
       </nav>}
-    </main><Assistant folders={pages.map(item => item.name)} create={assistantCreate} />
+    </main><Assistant folders={pages.map(item => item.name)} create={assistantCreate} hidden={mobile && sidebar} />
     {mobile && <div className="mobile-bottom-scrim" aria-hidden="true" />}
     <InstallBanner install={install} blocked={Boolean(overlay || task || folderTask || mobileSidebar || focusedTask)} />
     {task && <TaskDrawer key={task.id} task={task} knownTags={knownTags} tagColors={tagColors} addTag={(name, color) => setTaskTag(task.id, name, color)} pages={database.pages} workspaces={database.workspaces} move={destination => moveToFolder(task.id, destination)} focus={() => startFocus(task)} close={() => setTaskId('')} update={patch => updateTask(task.id, patch)} remove={() => { setDatabase(data => ({ ...data, tasks: data.tasks.filter(item => item.id !== task.id) })); setTaskId('') }} />}
