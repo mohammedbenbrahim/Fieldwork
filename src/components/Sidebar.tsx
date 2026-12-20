@@ -2,7 +2,7 @@ import { primaryViews } from './navigation'
 import { canWrite, deviceKey } from '../lib/device'
 import { colorForTag, tagKey } from '../utils/tags'
 import WorkspaceSwitcher from './WorkspaceSwitcher'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode, type MouseEvent, type PointerEvent } from 'react'
 import { Star, ChevronDown, ChevronRight, Command, GripVertical, Moon, PanelLeftClose, Plus, Search, Settings, Sun } from 'lucide-react'
 import type { HoldDrag } from '../hooks/useHoldDrag'
 import type { Page, SmartView, TagColor, Workspace } from '../types'
@@ -33,6 +33,11 @@ interface Props {
   addTag: () => void
   favorite: (page: Page) => void
   openSmart: (view: SmartView) => void
+  renamePage?: (page: Page, name: string) => void
+  duplicatePage?: (page: Page) => void
+  deletePage?: (page: Page) => void
+  renameTag?: (name: string, next: string) => void
+  deleteTag?: (name: string) => void
 }
 
 const navKey = 'fieldwork-navigation'
@@ -53,6 +58,14 @@ export default function Sidebar(props: Props) {
   const [closed, setClosed] = useState<string[]>(initial.closed)
   const [sections, setSections] = useState<string[]>(initial.sections)
   const [recent, setRecent] = useState<string[]>(initial.recent.slice(0, 5))
+  const [menu, setMenu] = useState<{ type: 'page'|'tag'; id: string; x: number; y: number } | null>(null)
+  const [editing, setEditing] = useState<string | null>(null)
+  const [editValue, setEditValue] = useState('')
+  const [confirm, setConfirm] = useState<{ type: 'page'|'tag'; id: string } | null>(null)
+  function openMenu(event: MouseEvent, type: 'page'|'tag', id: string) { event.preventDefault(); event.stopPropagation(); setMenu({ type, id, x: Math.min(event.clientX, window.innerWidth - 230), y: Math.min(event.clientY, window.innerHeight - 220) }) }
+  function hold(event: PointerEvent, type: 'page'|'tag', id: string) { if (event.pointerType === 'mouse' || (event.target as HTMLElement).closest('button,input')) return; const timer = window.setTimeout(() => { navigator.vibrate?.(10); setMenu({ type, id, x: event.clientX, y: event.clientY }) }, 450); const clear = () => window.clearTimeout(timer); window.addEventListener('pointerup', clear, { once: true }); window.addEventListener('pointercancel', clear, { once: true }) }
+  function beginRename(page: Page) { setEditing(page.id); setEditValue(page.name); setMenu(null) }
+  function saveRename(page: Page) { const name = editValue.trim(); if (name && name !== page.name) props.renamePage?.(page, name); setEditing(null) }
   useEffect(() => {
     const id = props.pageId
     if (id) setRecent(ids => ids[0] === id ? ids : [id, ...ids.filter(i => i !== id)].slice(0, 5))
@@ -87,7 +100,7 @@ export default function Sidebar(props: Props) {
     </button>
   }
   function shortcuts(items: Page[], empty: string) {
-    return items.length ? items.map(page => <div key={page.id} className={'page-row shortcut' + (page.id === props.pageId ? ' selected' : '')}>
+    return items.length ? items.map(page => <div key={page.id} onContextMenu={e => openMenu(e,'page',page.id)} onPointerDown={e => hold(e,'page',page.id)} className={'page-row shortcut' + (page.id === props.pageId ? ' selected' : '')}>
       <button className="page-link" title={page.name} onClick={() => props.selectPage(page.id)}><span>{page.emoji}</span><span>{page.name}</span></button>
       {star(page)}
     </div>) : <p className="nav-hint">{empty}</p>
@@ -113,13 +126,14 @@ export default function Sidebar(props: Props) {
       const expanded = !closed.includes(page.id)
       const drop = destination?.zone === 'page' && destination.id === page.id ? (active?.item.kind === 'task' ? 'inside' : destination.position) : undefined
       return <div key={page.id}>
-        <div className={'page-row ' + (props.pageId === page.id ? 'selected' : '')} style={{ paddingInlineStart: 5 + Math.min(depth, 8) * 11 }} data-drop-zone="page" data-drop-id={page.id} data-drop-position={drop}
+        <div onContextMenu={e => openMenu(e,'page',page.id)} onPointerDown={e => hold(e,'page',page.id)} className={'page-row ' + (props.pageId === page.id ? 'selected' : '')} style={{ paddingInlineStart: 5 + Math.min(depth, 8) * 11 }} data-drop-zone="page" data-drop-id={page.id} data-drop-position={drop}
           data-drag-source={active?.item.kind === 'page' && active.item.id === page.id || undefined}
           {...source({ kind: 'page', id: page.id, title: page.name })}>
           <span className="page-grip" aria-hidden="true"><GripVertical size={14} /></span>
           {hasChildren ? <button className="icon tree-toggle" data-no-drag title={expanded ? 'Collapse ' + page.name : 'Expand ' + page.name} aria-expanded={expanded} onClick={() => setClosed(expanded ? [...closed, page.id] : closed.filter(id => id !== page.id))}>{expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}</button> : <span className="tree-spacer" />}
           <button className="page-link" aria-current={props.pageId === page.id ? 'page' : undefined} onClick={() => props.selectPage(page.id)}><span aria-hidden="true">{page.emoji}</span><span>{page.name}</span></button>
           {star(page)}
+          <button className="icon sidebar-more" aria-label="More actions" onClick={e => openMenu(e,'page',page.id)}>•••</button>
           <button className="icon child-add" data-no-drag title={'Add subpage to ' + page.name} onClick={() => { setClosed(closed.filter(id => id !== page.id)); props.addPage(page.id) }}><Plus size={14} /></button>
         </div>
         {hasChildren && expanded && tree(page.id, depth + 1)}
@@ -143,12 +157,14 @@ export default function Sidebar(props: Props) {
       {group('Recent', shortcuts(recent.flatMap(id => props.pages.filter(p => p.id === id)), 'Recently opened pages appear here.'))}
       {group('Folders', tree(null, 0), () => props.addPage())}
       {group('Tags', props.tags.length ? props.tags.map(tag =>
-        <button className="nav-tag" key={tagKey(tag)} aria-pressed={tagKey(tag) === tagKey(props.activeTag)} onClick={() => props.openTag(tag)}>
+        <button className="nav-tag" key={tagKey(tag)} aria-pressed={tagKey(tag) === tagKey(props.activeTag)} onClick={() => props.openTag(tag)} onContextMenu={e => openMenu(e,'tag',tag)} onPointerDown={e => hold(e,'tag',tag)}>
           <i data-color={colorForTag(tag, props.colors)}/><span>{tag}</span>
         </button>) : <p className="nav-hint">Create a tag to group tasks.</p>, props.addTag)}
       {active?.item.kind === 'page' && <div className="root-drop" data-drop-zone="root" data-drop-id={props.workspace.id}
         data-drop-position={destination?.zone === 'root' ? 'inside' : undefined}>Move to top level</div>}
     </nav>
+    {menu && <div className="sidebar-context-menu" style={{ left: menu.x, top: menu.y }} onClick={e => e.stopPropagation()}>{menu.type === 'page' && (() => { const item = props.pages.find(p => p.id === menu.id); return item && <><button onClick={() => beginRename(item)}>Rename</button><button onClick={() => { props.favorite(item); setMenu(null) }}>{item.favorite ? 'Unpin from Favorites' : 'Pin to Favorites'}</button><button onClick={() => { props.duplicatePage?.(item); setMenu(null) }}>Duplicate</button><button className="danger-text" onClick={() => { setConfirm({ type: 'page', id: item.id }); setMenu(null) }}>Delete</button></> })()}{menu.type === 'tag' && <><button onClick={() => { const next = window.prompt('Rename tag', menu.id); if (next?.trim()) props.renameTag?.(menu.id, next.trim()); setMenu(null) }}>Rename</button><button className="danger-text" onClick={() => { setConfirm({ type:'tag', id:menu.id }); setMenu(null) }}>Delete</button></>}</div>}
+    {confirm && <div className="sidebar-confirm"><div><strong>Delete this item?</strong><p>This cannot be undone.</p><div className="dialog-actions"><button className="button secondary" onClick={() => setConfirm(null)}>Cancel</button><button className="button danger" onClick={() => { if (confirm.type === 'page') props.deletePage?.(props.pages.find(p => p.id === confirm.id)!); else props.deleteTag?.(confirm.id); setConfirm(null) }}>Delete</button></div></div></div>}
     <div className="sidebar-footer"><button onClick={props.settings}><Settings size={17} /> Settings</button><button onClick={props.theme}>{props.dark ? <Sun size={17} /> : <Moon size={17} />} {props.dark ? 'Light mode' : 'Dark mode'}</button></div>
   </aside>
 }

@@ -326,6 +326,19 @@ export default function App() {
   function patchPage(id: string, patch: Pick<Partial<Page>, 'name' | 'emoji' | 'description'>) {
     setDatabase(data => ({ ...data, pages: data.pages.map(item => item.id === id ? { ...item, ...patch } : item) }))
   }
+  function deletePageFromSidebar(item: Page) {
+    setDatabase(data => ({ ...data, pages: data.pages.filter(p => p.id !== item.id && p.parentId !== item.id), tasks: data.tasks.filter(t => t.pageId !== item.id) }))
+    if (page?.id === item.id) { setPageId(''); setSmart('today') }
+  }
+  function duplicatePageFromSidebar(item: Page) {
+    const copy = { ...item, id: id(), name: item.name + ' copy', favorite: false }
+    setDatabase(data => ({ ...data, pages: [...data.pages, copy] }))
+  }
+  function renameTagFromSidebar(name: string, next: string) {
+    const oldKey = tagKey(name); const clean = tagName(next); if (!clean) return
+    setDatabase(data => ({ ...data, tagColors: { ...data.tagColors, [tagKey(clean)]: data.tagColors?.[oldKey] ?? 'emerald' }, workspaces: data.workspaces.map(w => w.id === workspace.id ? { ...w, tags: (w.tags ?? []).map(t => t === name ? clean : t) } : w), tasks: data.tasks.map(t => ({ ...t, tags: t.tags.map(x => x === name ? clean : x) })) }))
+  }
+  function deleteTagFromSidebar(name: string) { setDatabase(data => ({ ...data, workspaces: data.workspaces.map(w => w.id === workspace.id ? { ...w, tags: (w.tags ?? []).filter(t => t !== name) } : w), tasks: data.tasks.map(t => ({ ...t, tags: t.tags.filter(x => x !== name) })) })) }
   function selectWorkspace(id: string) {
     setWorkspaceTag('')
     setSmart(null)
@@ -423,6 +436,7 @@ export default function App() {
       openTag={name => openSmart('tasks', workspaceTag === name ? '' : name)} addTag={() => setOverlay('new-tag')} workspaces={database.workspaces} workspace={workspace} pages={pages} pageId={smart ? undefined : page?.id} smart={smart} smartCounts={smartCounts} openSmart={openSmart} dark={database.theme === 'dark'}
       selectWorkspace={selectWorkspace} renameWorkspace={item => manageWorkspace(item, 'rename-workspace')} deleteWorkspace={item => manageWorkspace(item, 'delete-workspace')} selectPage={id => { const selected = pages.find(item => item.id === id); if (selected) openPage(selected) }}
       drag={drag} addPage={addPage} addWorkspace={() => setOverlay('new-workspace')} search={() => { setSearch(''); setOverlay('search') }}
+      renamePage={(item, name) => patchPage(item.id, { name })} duplicatePage={duplicatePageFromSidebar} deletePage={deletePageFromSidebar} renameTag={renameTagFromSidebar} deleteTag={deleteTagFromSidebar}
       settings={openSettings}
       theme={() => setDatabase(data => ({ ...data, theme: data.theme === 'dark' ? 'light' : 'dark' }))} collapse={() => setSidebar(false)} /></div>
     <main inert={mobile && sidebar}>
