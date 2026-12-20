@@ -47,14 +47,15 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
   const [signedInAccount, setSignedInAccount] = useState('')
   const cloudUser = useRef<string>('')
   const hydrated = useRef(false)
+  const remoteUpdatedAt = useRef(0)
   useEffect(() => {
     const load = async (userId: string) => {
       if (!supabase) return
       cloudUser.current = userId; hydrated.current = false; setSignedInAccount(accountCode(userId)); setUpdating(true)
       try {
-        const { data, error } = await supabase.from('user_workspaces').select('data').eq('user_id', userId).maybeSingle()
+        const { data, error } = await supabase.from('user_workspaces').select('data,updated_at').eq('user_id', userId).maybeSingle()
         if (error) throw error
-        if (data?.data) { const remote = data.data as Database; saveLocalDatabase(remote); latest.current = remote; acknowledged.current = remote; setDatabase(remote) }
+        if (data?.data) { const remote = data.data as Database; remoteUpdatedAt.current = data.updated_at ? new Date(data.updated_at).getTime() : Date.now(); saveLocalDatabase(remote); latest.current = remote; acknowledged.current = remote; setDatabase(remote) }
         else await supabase.from('user_workspaces').upsert({ user_id: userId, data: latest.current, updated_at: new Date().toISOString() })
         hydrated.current = true; setSynced(true)
       } catch { setMessage('Cloud workspace could not be loaded. Local data is safe.') } finally { setUpdating(false) }
@@ -69,15 +70,16 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
     const userId = signedInAccount.slice('account:'.length)
     const refresh = async () => {
       const { data } = await client.from('user_workspaces').select('data,updated_at').eq('user_id', userId).maybeSingle()
-      if (data?.data && (!acknowledged.current || new Date(data.updated_at).getTime() > Date.now() - 1500)) { const remote = data.data as Database; saveLocalDatabase(remote); acknowledged.current = remote; setDatabase(remote) }
+      const stamp = data?.updated_at ? new Date(data.updated_at).getTime() : 0
+      if (data?.data && stamp > remoteUpdatedAt.current) { remoteUpdatedAt.current = stamp; const remote = data.data as Database; saveLocalDatabase(remote); acknowledged.current = remote; setDatabase(remote) }
     }
-    const channel = client.channel('fieldwork-workspace-' + userId).on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'user_workspaces', filter: 'user_id=eq.' + userId }, payload => { const remote = (payload.new as { data?: Database }).data; if (remote) { saveLocalDatabase(remote); acknowledged.current = remote; setDatabase(remote) } }).subscribe()
+    const channel = client.channel('fieldwork-workspace-' + userId).on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'user_workspaces', filter: 'user_id=eq.' + userId }, payload => { const row = payload.new as { data?: Database; updated_at?: string }; const stamp = row.updated_at ? new Date(row.updated_at).getTime() : Date.now(); const remote = row.data; if (remote && stamp > remoteUpdatedAt.current) { remoteUpdatedAt.current = stamp; saveLocalDatabase(remote); acknowledged.current = remote; setDatabase(remote) } }).subscribe()
     window.addEventListener('focus', refresh); document.addEventListener('visibilitychange', refresh)
     return () => { window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); void client.removeChannel(channel) }
   }, [signedInAccount, setDatabase])
 
   useEffect(() => {
-    if (!supabase || !cloudUser.current || !hydrated.current || !navigator.onLine) return
+    if (!supabase || !cloudUser.current || !hydrated.current || !navigator.onLine || acknowledged.current === database) return
     const client = supabase
     const timer = window.setTimeout(async () => {
       setUpdating(true)
