@@ -78,7 +78,7 @@ export default function AccountSettings({ sync }: { sync: CloudSync }) {
   return <section>
     <h3>Account</h3>
     {!ready ? <p>Checking sign-in…</p> : user ? <>
-      <p>Signed in as {user.email}</p>
+      <div className="account-identity">{user.user_metadata?.avatar_url ? <img src={user.user_metadata.avatar_url} alt="" /> : <span>{(user.user_metadata?.full_name || user.email || '?').slice(0, 1).toUpperCase()}</span>}<p>{user.user_metadata?.full_name || user.email}</p></div>
       {!sync.code && <div>
         <p>{confirm ? 'If this account has no cloud workspace, this device’s workspace will be uploaded. Otherwise you can choose which copy to keep.' : 'Use the same email address on each device to sync your tasks.'}</p>
         <button className="button primary" disabled={busy || sync.busy || !sync.canSync} onClick={() => {
