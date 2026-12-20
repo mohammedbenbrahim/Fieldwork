@@ -481,6 +481,7 @@ export default function App() {
         <button className="mobile-quick-add" aria-label={database.pages.length ? 'New task' : 'New page'} onClick={() => database.pages.length ? addTask() : addPage()}><Plus size={25} /></button>
       </nav>}
     </main>
+    {mobile && <div className="mobile-bottom-scrim" aria-hidden="true" />}
     <InstallBanner install={install} blocked={Boolean(overlay || task || folderTask || mobileSidebar || focusedTask)} />
     {task && <TaskDrawer key={task.id} task={task} knownTags={knownTags} tagColors={tagColors} addTag={(name, color) => setTaskTag(task.id, name, color)} pages={database.pages} workspaces={database.workspaces} move={destination => moveToFolder(task.id, destination)} focus={() => startFocus(task)} close={() => setTaskId('')} update={patch => updateTask(task.id, patch)} remove={() => { setDatabase(data => ({ ...data, tasks: data.tasks.filter(item => item.id !== task.id) })); setTaskId('') }} />}
     {folderTask && <FolderPicker task={folderTask} workspaces={database.workspaces} pages={database.pages} move={destination => moveToFolder(folderTask.id, destination)} close={() => setFolderTaskId('')} />}
