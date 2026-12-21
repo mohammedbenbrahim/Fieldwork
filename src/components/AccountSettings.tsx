@@ -3,7 +3,7 @@ import type { User } from '@supabase/supabase-js'
 import type { CloudSync } from '../hooks/useCloudSync'
 import { accountCode, isAccountCode, supabase } from '../lib/supabase'
 
-export default function AccountSettings({ sync }: { sync: CloudSync }) {
+export default function AccountSettings({ sync, hideTitle = false }: { sync: CloudSync; hideTitle?: boolean }) {
   const [user, setUser] = useState<User | null>(null)
   const [ready, setReady] = useState(false)
   const [email, setEmail] = useState('')
@@ -74,9 +74,9 @@ export default function AccountSettings({ sync }: { sync: CloudSync }) {
 
   async function google() { if (!supabase || busy) return; setBusy(true); setNotice(''); const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin, scopes: 'openid email profile', queryParams: { prompt: 'select_account' } } }); if (error) setNotice('Could not continue with Google. Try again shortly.'); setBusy(false) }
   async function resetPassword() { if (!supabase || !email.trim()) { setNotice('Enter your email address first.'); return }; setBusy(true); const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin }); setNotice(error ? 'Could not send a reset email.' : 'Check your email for a password reset link.'); setBusy(false) }
-  if (!supabase) return <section><h3>Account</h3><p>Email sign-in is unavailable on this version of Fieldwork. Your workspace is saved on this device.</p></section>
+  if (!supabase) return <section>{!hideTitle && <h3>Account</h3>}<p>Email sign-in is unavailable on this version of Fieldwork. Your workspace is saved on this device.</p></section>
   return <section>
-    <h3>Account</h3>
+    {!hideTitle && <h3>Account</h3>}
     {!ready ? <p>Checking sign-in…</p> : user ? <>
       <div className="account-identity">{user.user_metadata?.avatar_url ? <img src={user.user_metadata.avatar_url} alt="" /> : <span>{(user.user_metadata?.full_name || user.email || '?').slice(0, 1).toUpperCase()}</span>}<p>{user.user_metadata?.full_name || user.email}</p></div>
       {!sync.code && <div>
