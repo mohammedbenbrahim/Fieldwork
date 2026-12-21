@@ -14,6 +14,7 @@ export default function CloudSettings({ sync }: { sync: CloudSync }) {
     <div className="section-head"><h3>{accountLinked ? 'Account sync' : 'Private sync code'}</h3><span aria-live="polite">{sync.status}</span></div>
     {!sync.configured ? <p>Cloud sync needs a Supabase project. Your work is saved on this device.</p> : !sync.signedIn ? <p>Sign in from Account to sync across devices.</p> : <>
       {!sync.canSync && <p>Resolve the browser storage warning before syncing.</p>}
+      <button className="button secondary" disabled={sync.busy || !sync.canSync} onClick={() => sync.syncNow()}>Sync now</button>
       {isAccountCode(sync.code) ? <>
         <p>Sync is linked to an account. Sign in with the same email on your other devices.</p>
         <button className="button secondary" disabled={sync.busy} onClick={sync.disconnect}>Disconnect this device</button>

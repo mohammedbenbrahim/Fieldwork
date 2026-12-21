@@ -305,7 +305,7 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
     : updating || (busy && !synced) ? 'Syncing…'
     : !cloudConfigured || !code || !synced ? 'Offline · Saved locally'
     : lastSaved !== database ? 'Syncing…' : 'Synced'
-  return { code, signedIn: Boolean(signedInAccount), busy, message, conflict: accountNeedsSignIn ? null : conflict, status, pair, connectAccount, resolve, disconnect, configured: cloudConfigured, canSync }
+  return { code, signedIn: Boolean(signedInAccount), busy, message, conflict: accountNeedsSignIn ? null : conflict, status, pair, connectAccount, resolve, disconnect, syncNow: reconcile, configured: cloudConfigured, canSync }
 }
 
 export type CloudSync = ReturnType<typeof useCloudSync>
