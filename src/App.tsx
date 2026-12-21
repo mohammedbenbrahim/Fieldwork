@@ -23,6 +23,7 @@ import Sidebar from './components/Sidebar'
 import TaskDrawer from './components/TaskDrawer'
 import TaskViews from './components/TaskViews'
 import Assistant from './components/Assistant'
+import SettingsPanel from './components/SettingsPanel'
 import { useDatabase } from './hooks/useDatabase'
 import { tagColors as colorOptions, statuses, type Database, type Page, type Priority, type SmartView, type Status, type TagColor, type Task, type View, type Workspace } from './types'
 import { backupLimit, clearDemo, dateKey, id, moveTask, newPage, newTask, parseBackup } from './utils/data'
@@ -546,24 +547,7 @@ export default function App() {
       history.replaceState(null, '', url)
       setOverlay(null)
     }}><div className="settings"><AccountSettings sync={sync} /><CloudSettings sync={sync} /></div></Dialog>}
-    {overlay === 'settings' && <Dialog title="Workspace settings" close={() => setOverlay(null)}><div className="settings settings-modal">
-      <InstallSettings install={install} />
-      <AccountSettings sync={sync} />
-      <CloudSettings sync={sync} />
-      <section><h3>Appearance & preferences</h3><div className="settings-row"><label htmlFor="theme-select">Theme</label><select id="theme-select" value={database.theme} onChange={event => setDatabase(data => ({ ...data, theme: event.target.value as 'dark'|'light' }))}><option value="dark">Dark</option><option value="light">Light</option></select></div><p>Tasks: {database.tasks.length} total · {database.tasks.filter(item => item.status !== 'Done').length} active · {database.tasks.filter(item => item.status === 'Done').length} completed</p></section>
-      <section><h3>Notifications & reminders</h3><div className="settings-row"><label htmlFor="notifications">Browser notifications</label><button id="notifications" className="button secondary" onClick={() => setNotificationPreference(!notifications)}>{notifications ? 'On' : 'Off'} · {notificationStatus}</button></div><div className="settings-row"><label htmlFor="digest-time">Daily digest</label><input id="digest-time" type="time" value={digestTime} onChange={event => { setDigestTime(event.target.value); localStorage.setItem('fieldwork-digest-time', event.target.value) }} /></div><button className="button secondary" onClick={testNotification}>Send test notification</button></section>
-      <section><h3>AI Assistant preferences</h3><div className="settings-row"><label htmlFor="ai-style">Subtask style</label><select id="ai-style" defaultValue="concise"><option value="concise">Concise: 3 steps</option><option value="detailed">Detailed: 5–7 steps</option></select></div><div className="settings-row"><label htmlFor="ai-language">Language</label><select id="ai-language" defaultValue="auto"><option value="auto">Auto-detect</option><option value="en">English</option><option value="fr">French</option></select></div></section>
-      <section><h3>Privacy & security</h3><p>Offline cache: {(JSON.stringify(database).length / 1024).toFixed(1)} KB</p><button className="button secondary" onClick={() => void supabase?.auth.signOut({ scope: 'others' })}>Sign out of other devices</button></section>
-      <section><h3>Backups</h3><p>Download your browser data or restore it from a Fieldwork JSON backup.</p>
-        <div className="flex flex-wrap gap-2"><button className="button secondary" onClick={exportBackup}><Download size={16} /> Export JSON</button><button className="button secondary" onClick={() => file.current?.click()}><Upload size={16} /> Import JSON</button></div>
-        <input hidden ref={file} type="file" accept=".json,application/json" onChange={async event => { const input = event.currentTarget; const selected = input.files?.[0]; input.value = ''; if (!selected) return; setImported(null); try { if (selected.size > backupLimit) throw new Error('Backup too large'); setImported(parseBackup(await selected.text())); setNotice('Replace your current workspace data with this backup?') } catch { setNotice('This file is not a valid Fieldwork backup.') } }} />
-        {imported && <div className="dialog-actions"><button className="button secondary" onClick={() => { setImported(null); setNotice('') }}>Cancel</button><button className="button primary" onClick={() => replaceDatabase(imported, 'Backup restored.')}>Replace workspace data</button></div>}
-        {notice && <p role="status">{notice}</p>}
-      </section>
-      <section><h3>Demo data</h3><p>Remove sample tasks and empty sample pages. Your own tasks and pages are kept.</p>
-        <div className="flex flex-wrap gap-2">{confirmClear && <button className="button secondary" onClick={() => setConfirmClear(false)}>Cancel</button>}<button className="button danger" disabled={![...database.workspaces, ...database.pages, ...database.tasks].some(item => item.demo)} onClick={() => confirmClear ? replaceDatabase(clearDemo(database), 'Demo data cleared.') : setConfirmClear(true)}>{confirmClear ? 'Confirm removal' : 'Clear Demo Data'}</button></div>
-      </section>
-    </div></Dialog>}
+    {overlay === 'settings' && <Dialog title="Workspace settings" close={() => setOverlay(null)}><SettingsPanel sync={sync} database={database} setTheme={theme => setDatabase(data => ({ ...data, theme }))} close={() => setOverlay(null)} /></Dialog>}
     {overlay === 'page-icon' && page && <EmojiPicker key={page.id} value={page.emoji} close={() => setOverlay(null)} save={emoji => { patchPage(page.id, { emoji }); setOverlay(null) }} />}
     {overlay === 'delete-workspace' && editedWorkspace && <Dialog title="Delete workspace" close={() => setOverlay(null)}>
       <div className="editor"><p>Delete {editedWorkspace.name} and its pages and tasks from this workspace?</p>
