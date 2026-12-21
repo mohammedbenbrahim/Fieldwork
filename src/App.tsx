@@ -546,7 +546,7 @@ export default function App() {
       history.replaceState(null, '', url)
       setOverlay(null)
     }}><div className="settings"><AccountSettings sync={sync} /><CloudSettings sync={sync} /></div></Dialog>}
-    {overlay === 'settings' && <Dialog title="Workspace settings" close={() => setOverlay(null)}><div className="settings">
+    {overlay === 'settings' && <Dialog title="Workspace settings" close={() => setOverlay(null)}><div className="settings settings-modal">
       <InstallSettings install={install} />
       <AccountSettings sync={sync} />
       <CloudSettings sync={sync} />
