@@ -547,7 +547,7 @@ export default function App() {
       history.replaceState(null, '', url)
       setOverlay(null)
     }}><div className="settings"><AccountSettings sync={sync} /><CloudSettings sync={sync} /></div></Dialog>}
-    {overlay === 'settings' && <Dialog title="Workspace settings" close={() => setOverlay(null)}><SettingsPanel sync={sync} database={database} setTheme={theme => setDatabase(data => ({ ...data, theme }))} close={() => setOverlay(null)} /></Dialog>}
+    {overlay === 'settings' && <Dialog title="Workspace settings" close={() => setOverlay(null)}><SettingsPanel sync={sync} database={database} setDatabase={data => setDatabase(data)} close={() => setOverlay(null)} /></Dialog>}
     {overlay === 'page-icon' && page && <EmojiPicker key={page.id} value={page.emoji} close={() => setOverlay(null)} save={emoji => { patchPage(page.id, { emoji }); setOverlay(null) }} />}
     {overlay === 'delete-workspace' && editedWorkspace && <Dialog title="Delete workspace" close={() => setOverlay(null)}>
       <div className="editor"><p>Delete {editedWorkspace.name} and its pages and tasks from this workspace?</p>
