@@ -46,6 +46,8 @@ export default function App() {
   const install = useInstallPrompt()
   const [authUser, setAuthUser] = useState<import('@supabase/supabase-js').User | null>(null)
   const [avatarError, setAvatarError] = useState(false)
+  const avatarUrl = authUser?.user_metadata?.avatar_url || authUser?.user_metadata?.picture || authUser?.identities?.find(item => item.provider === 'google')?.identity_data?.avatar_url || authUser?.identities?.find(item => item.provider === 'google')?.identity_data?.picture
+  useEffect(() => setAvatarError(false), [avatarUrl])
   useEffect(() => { void supabase?.auth.getSession().then(({ data }) => setAuthUser(data.session?.user ?? null)); const listener = supabase?.auth.onAuthStateChange((_event, session) => { setAuthUser(session?.user ?? null); setAvatarError(false) }); return () => listener?.data.subscription.unsubscribe() }, [])
   const [workspaceId, setWorkspaceId] = useState('')
   const [pageId, setPageId] = useState(() => new URLSearchParams(location.search).get('page') ?? '')
@@ -454,7 +456,7 @@ export default function App() {
       <header className="topbar">{(mobile || !sidebar) && <button className="icon" title="Open sidebar" aria-expanded={sidebar} aria-controls="workspace-sidebar" onClick={() => setSidebar(true)}>{mobile ? <Menu size={21} /> : <PanelLeft size={19} />}</button>}
         <div className="breadcrumb"><span>{workspace.name}</span>{(smart || page) && <><ChevronRight size={14} /><strong>{smart ? smartName : page?.name}</strong></>}</div>
         <div className="header-actions"><span className="sync-status" data-status={sync.status} role="status" title={sync.status}><span>{sync.status}</span></span>
-        {authUser ? (() => { const name = String(authUser.user_metadata?.full_name || authUser.email || 'User'); const avatar = authUser.user_metadata?.avatar_url || authUser.user_metadata?.picture; return <button className="account-avatar-button" aria-label="Open account settings" title={name} onClick={() => setOverlay('account')}>{avatar && !avatarError ? <img src={avatar} alt={name} referrerPolicy="no-referrer" onError={() => setAvatarError(true)} /> : <span>{name.slice(0, 1).toUpperCase()}</span>}</button> })() : <button className="button secondary account-button" onClick={() => setOverlay('account')}>Account</button>}
+        {authUser ? (() => { const name = String(authUser.user_metadata?.full_name || authUser.email || 'User'); return <button className="account-avatar-button" aria-label="Open account settings" title={name} onClick={() => setOverlay('account')}>{avatarUrl && !avatarError ? <img src={avatarUrl} alt={name} referrerPolicy="no-referrer" crossOrigin="anonymous" className="w-full h-full object-cover" onError={() => setAvatarError(true)} /> : <span>{name.slice(0, 1).toUpperCase()}</span>}</button> })() : <button className="button secondary account-button" onClick={() => setOverlay('account')}>Account</button>}
         {!smart && page && <button className="icon" title="Edit page details" onClick={() => setOverlay('edit-page')}><Ellipsis size={21} /></button>}</div>
       </header>
       <div className="content">
