@@ -1035,6 +1035,11 @@ body{background:var(--bg)}.topbar{margin:0;border-radius:0;border-width:0 0 1px;
   .settings-tabs{width:100%;max-width:none!important;flex:0 0 auto;min-height:60px;padding:9px 16px;gap:6px;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;border-right:0;border-bottom:1px solid var(--line)}
   .settings-tabs button{flex:0 0 auto;min-width:max-content;white-space:nowrap;min-height:42px;padding:9px 13px}
   .settings-body{min-height:0;flex:1;padding:20px 18px calc(24px + env(safe-area-inset-bottom));overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+  .accent-swatches{display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:16px 0}
+  .accent-swatches>div{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;width:100%}
+  .accent-swatches button{width:36px;height:36px;justify-self:center}
+  .bubble-presets>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .bubble-presets button{min-height:40px}
 }
 .bubble-background{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}.bubble-background i{position:absolute;width:35vw;height:35vw;border-radius:50%;filter:blur(40px);opacity:.2;animation:bubble-drift 16s ease-in-out infinite alternate}.bubble-emerald i{background:#10b981}.bubble-ocean i{background:#3b82f6}.bubble-violet i{background:#8b5cf6}.bubble-sunset i{background:#f43f5e}.bubble-mono i{background:#64748b}.bubble-background i:nth-child(1){left:5%;top:10%}.bubble-background i:nth-child(2){right:8%;top:20%;animation-delay:-4s}.bubble-background i:nth-child(3){left:30%;bottom:4%;animation-delay:-8s}.bubble-background i:nth-child(4){right:25%;bottom:18%;animation-delay:-12s}@keyframes bubble-drift{to{transform:translate3d(4vw,2vh,0) scale(1.12)}}.bubble-presets{padding:14px 0;border-bottom:1px solid var(--line)}.bubble-presets>div{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.bubble-presets button{padding:8px 10px;border:1px solid var(--line);border-radius:9px;text-transform:capitalize}.bubble-presets button.active{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
 @media(prefers-reduced-motion:reduce){.bubble-background i{animation:none}}
