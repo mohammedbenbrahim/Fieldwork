@@ -111,7 +111,7 @@ export default function Sidebar(props: Props) {
   }
   function shortcuts(items: Page[], empty: string) {
     return items.length ? items.map(page => <div key={page.id} onContextMenu={e => openMenu(e,'page',page.id)} onPointerDown={e => hold(e,'page',page.id)} className={'page-row shortcut' + (page.id === props.pageId ? ' selected' : '')}>
-      <button className="page-link" title={page.name} onClick={() => props.selectPage(page.id)}><span>{page.emoji}</span><span>{page.name}</span></button>
+      {editing === page.id ? <input className="sidebar-inline-edit" autoFocus onFocus={e => e.currentTarget.select()} value={editValue} onChange={e => setEditValue(e.target.value)} onBlur={() => saveRename(page)} onKeyDown={e => { if (e.key === 'Enter') saveRename(page); if (e.key === 'Escape') setEditing(null) }} /> : <button className="page-link" title={page.name} onClick={() => props.selectPage(page.id)}><span>{page.emoji}</span><span>{page.name}</span></button>}
       {star(page)}
     </div>) : <p className="nav-hint">{empty}</p>
   }
@@ -141,7 +141,7 @@ export default function Sidebar(props: Props) {
           {...source({ kind: 'page', id: page.id, title: page.name })}>
           <span className="page-grip" aria-hidden="true"><GripVertical size={14} /></span>
           {hasChildren ? <button className="icon tree-toggle" data-no-drag title={expanded ? 'Collapse ' + page.name : 'Expand ' + page.name} aria-expanded={expanded} onClick={() => setClosed(expanded ? [...closed, page.id] : closed.filter(id => id !== page.id))}>{expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}</button> : <span className="tree-spacer" />}
-          <button className="page-link" aria-current={props.pageId === page.id ? 'page' : undefined} onClick={() => props.selectPage(page.id)}><span aria-hidden="true">{page.emoji}</span><span>{page.name}</span></button>
+          {editing === page.id ? <input className="sidebar-inline-edit" autoFocus onFocus={e => e.currentTarget.select()} value={editValue} onChange={e => setEditValue(e.target.value)} onBlur={() => saveRename(page)} onKeyDown={e => { if (e.key === 'Enter') saveRename(page); if (e.key === 'Escape') setEditing(null) }} /> : <button className="page-link" aria-current={props.pageId === page.id ? 'page' : undefined} onClick={() => props.selectPage(page.id)}><span aria-hidden="true">{page.emoji}</span><span>{page.name}</span></button>}
           {star(page)}
           <button className="icon sidebar-more" aria-label="More actions" onClick={e => openMenu(e,'page',page.id)}>•••</button>
           <button className="icon child-add" data-no-drag title={'Add subpage to ' + page.name} onClick={() => { setClosed(closed.filter(id => id !== page.id)); props.addPage(page.id) }}><Plus size={14} /></button>
