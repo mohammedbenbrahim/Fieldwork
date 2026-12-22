@@ -1083,6 +1083,7 @@ button:not(:disabled):active{transform:scale(.975)}
   .sidebar .nav-tag>span{display:block;text-align:left}
 }
 @media (width < 768px){
+  .topbar{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
   .topbar .breadcrumb{display:none}
   .mobile-brand{display:flex;align-items:center;gap:7px;min-width:0;flex:1;overflow:hidden;white-space:nowrap}
   .mobile-brand img{width:24px;height:24px;flex:none;border-radius:6px;background:var(--accent)}
