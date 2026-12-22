@@ -1048,6 +1048,21 @@ body{background:var(--bg)}.topbar{margin:0;border-radius:0;border-width:0 0 1px;
 }
 .bubble-background{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}.bubble-background i{position:absolute;width:35vw;height:35vw;border-radius:50%;filter:blur(40px);opacity:.2;animation:bubble-drift 16s ease-in-out infinite alternate}.bubble-emerald i{background:#10b981}.bubble-ocean i{background:#3b82f6}.bubble-violet i{background:#8b5cf6}.bubble-sunset i{background:#f43f5e}.bubble-mono i{background:#64748b}.bubble-background i:nth-child(1){left:5%;top:10%}.bubble-background i:nth-child(2){right:8%;top:20%;animation-delay:-4s}.bubble-background i:nth-child(3){left:30%;bottom:4%;animation-delay:-8s}.bubble-background i:nth-child(4){right:25%;bottom:18%;animation-delay:-12s}@keyframes bubble-drift{to{transform:translate3d(4vw,2vh,0) scale(1.12)}}.bubble-presets{padding:14px 0;border-bottom:1px solid var(--line)}.bubble-presets>div{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.bubble-presets button{padding:8px 10px;border:1px solid var(--line);border-radius:9px;text-transform:capitalize}.bubble-presets button.active{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
 @media(prefers-reduced-motion:reduce){.bubble-background i{animation:none}}
+/* Fluid interaction polish: short, composited transitions throughout the workspace. */
+button,.page-row,.nav-item,.sidebar-footer button,.mobile-tabs,.task-card,.lane,.assistant-fab,.dialog,.settings-tabs button,.settings-body section{transition:transform .18s ease,opacity .18s ease,background-color .18s ease,border-color .18s ease,box-shadow .18s ease,color .18s ease}
+button:not(:disabled):active{transform:scale(.975)}
+.page-row:hover,.nav-item:hover{transform:translateX(2px)}
+.task-card:hover{transform:translateY(-2px)}
+.dialog[open]{animation:fieldwork-dialog-in .22s cubic-bezier(.22,1,.36,1)}
+.dialog[open]::backdrop{animation:fieldwork-backdrop-in .2s ease-out}
+.settings-body{animation:fieldwork-content-in .2s ease-out}
+.settings-tabs button.active{animation:fieldwork-tab-in .18s ease-out}
+.assistant-fab:hover{transform:translateY(-2px) scale(1.015)}
+@keyframes fieldwork-dialog-in{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes fieldwork-backdrop-in{from{opacity:0}to{opacity:1}}
+@keyframes fieldwork-content-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes fieldwork-tab-in{from{transform:scale(.97)}to{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){button,.page-row,.nav-item,.sidebar-footer button,.mobile-tabs,.task-card,.lane,.assistant-fab,.dialog,.settings-tabs button,.settings-body section{transition:none!important}.dialog[open],.dialog[open]::backdrop,.settings-body{animation:none!important}.page-row:hover,.nav-item:hover,.task-card:hover,.assistant-fab:hover{transform:none}}
 /* Keep animated wallpapers visually behind crisp, high-contrast app surfaces. */
 .background-scrim{position:fixed;inset:0;z-index:-1;pointer-events:none;background:rgb(255 255 255 / .72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 :root[data-theme="dark"] .background-scrim{background:rgb(0 0 0 / .35);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
