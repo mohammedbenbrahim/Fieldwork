@@ -1006,3 +1006,5 @@ body{background:var(--bg)}.topbar{margin:0;border-radius:0;border-width:0 0 1px;
 /* Floating breadcrumb header */
 .topbar{margin:14px 24px 0;border:1px solid var(--line);border-radius:16px;background:var(--panel);box-shadow:0 6px 20px rgb(0 0 0 / .04)}
 @media (width < 768px){.topbar{margin:10px 10px 0;border-radius:16px;border:1px solid var(--line)}}
+/* Calendar spacing polish */
+.smart-project:has(.smart-icon) + .calendar{margin-top:24px}.calendar{margin-inline:0}.calendar>header{padding:14px 20px;align-items:center}.calendar-grid{padding:0}.calendar-grid>.day{padding:10px;min-height:120px}.day-head{margin-bottom:8px}.calendar-task{padding:4px 8px;gap:5px;margin-top:0}.calendar-grid .day>div:not(.day-head){display:grid;gap:6px}.day-head>span{display:grid;place-items:center;text-align:center;line-height:1}.content:has(.calendar){padding-bottom:96px}
