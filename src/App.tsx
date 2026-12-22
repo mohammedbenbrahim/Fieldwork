@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { CalendarDays, ChevronRight, Columns3, Download, Ellipsis, FolderOpen, List, Menu, PanelLeft, Plus, Search, Settings, Sunrise, Upload } from 'lucide-react'
 import EmojiPicker from './components/EmojiPicker'
 import PageSubtitle from './components/PageSubtitle'
@@ -22,8 +22,8 @@ import { primaryViews } from './components/navigation'
 import Sidebar from './components/Sidebar'
 import TaskDrawer from './components/TaskDrawer'
 import TaskViews from './components/TaskViews'
-import Assistant from './components/Assistant'
-import SettingsPanel from './components/SettingsPanel'
+const Assistant = lazy(() => import('./components/Assistant'))
+const SettingsPanel = lazy(() => import('./components/SettingsPanel'))
 import { useDatabase } from './hooks/useDatabase'
 import { tagColors as colorOptions, statuses, type Database, type Page, type Priority, type SmartView, type Status, type TagColor, type Task, type View, type Workspace } from './types'
 import { backupLimit, clearDemo, dateKey, id, moveTask, newPage, newTask, parseBackup } from './utils/data'
@@ -86,7 +86,7 @@ export default function App() {
   const workspace = database.workspaces.find(item => item.id === workspaceId) ?? database.workspaces.find(item => item.id === requestedPage?.workspaceId) ?? database.workspaces[0]
   const pages = database.pages.filter(page => page.workspaceId === workspace.id)
   const page = pages.find(item => item.id === pageId) ?? pages[0]
-  const allTasks = database.tasks.filter(task => task.pageId === page?.id)
+  const allTasks = useMemo(() => database.tasks.filter(task => task.pageId === page?.id), [database.tasks, page?.id])
   const tagColors = database.tagColors ?? emptyTagColors
   const workspaceTasks = useMemo(() => {
     const ids = new Set(database.pages.filter(p => p.workspaceId === workspace.id).map(p => p.id))
@@ -96,11 +96,11 @@ export default function App() {
     .sort((a, b) => a.localeCompare(b)), [workspaceTasks, workspace.tags])
   const editedWorkspace = database.workspaces.find(item => item.id === editedWorkspaceId)
   const filtering = Boolean(query.trim() || filters.length || tagFilter)
-  const tasks = allTasks.filter(task => matches(task.title + ' ' + task.tags.join(' '), query) &&
+  const tasks = useMemo(() => allTasks.filter(task => matches(task.title + ' ' + task.tags.join(' '), query) &&
     (!filters.includes('priority') || task.priority === 'High' || task.priority === 'Urgent') &&
     (!filters.includes('overdue') || Boolean(task.due && task.due < day && task.status !== 'Done')) &&
     (!filters.includes('subtasks') || task.subtasks.length > 0) &&
-    (!tagFilter || task.tags.some(tag => tagKey(tag) === tagKey(tagFilter))))
+    (!tagFilter || task.tags.some(tag => tagKey(tag) === tagKey(tagFilter)))), [allTasks, query, filters, tagFilter, day])
   const task = database.tasks.find(item => item.id === taskId)
   const schedule = useMemo(() => smartGroups(workspaceTasks, new Date(day + 'T12:00:00')), [workspaceTasks, day])
   const smartCounts = { today: schedule.today.length, upcoming: schedule.upcoming.reduce((total, section) => total + section.tasks.length, 0) }
@@ -513,7 +513,7 @@ export default function App() {
         <button aria-pressed={overlay === 'settings'} onClick={openSettings}><Settings size={20} /><span>Settings</span></button>
         <button className="mobile-quick-add" aria-label={database.pages.length ? 'New task' : 'New page'} onClick={() => database.pages.length ? addTask() : addPage()}><Plus size={25} /></button>
       </nav>}
-    </main><Assistant folders={pages.map(item => item.name)} create={assistantCreate} hidden={mobile && sidebar} />
+    </main><Suspense fallback={null}><Assistant folders={pages.map(item => item.name)} create={assistantCreate} hidden={mobile && sidebar} /></Suspense>
     {mobile && <div className="mobile-bottom-scrim" aria-hidden="true" />}
     <InstallBanner install={install} blocked={Boolean(overlay || task || folderTask || mobileSidebar || focusedTask)} />
     {task && <TaskDrawer key={task.id} task={task} knownTags={knownTags} tagColors={tagColors} addTag={(name, color) => setTaskTag(task.id, name, color)} pages={database.pages} workspaces={database.workspaces} move={destination => moveToFolder(task.id, destination)} focus={() => startFocus(task)} close={() => setTaskId('')} update={patch => updateTask(task.id, patch)} remove={() => { setDatabase(data => ({ ...data, tasks: data.tasks.filter(item => item.id !== task.id) })); setTaskId('') }} />}
@@ -547,7 +547,7 @@ export default function App() {
       history.replaceState(null, '', url)
       setOverlay(null)
     }}><div className="settings"><AccountSettings sync={sync} /><CloudSettings sync={sync} /></div></Dialog>}
-    {overlay === 'settings' && <Dialog title="Workspace settings" close={() => setOverlay(null)}><SettingsPanel sync={sync} database={database} setDatabase={data => setDatabase(data)} close={() => setOverlay(null)} /></Dialog>}
+    {overlay === 'settings' && <Dialog title="Workspace settings" close={() => setOverlay(null)}><Suspense fallback={<p>Loading settings…</p>}><SettingsPanel sync={sync} database={database} setDatabase={data => setDatabase(data)} close={() => setOverlay(null)} /></Suspense></Dialog>}
     {overlay === 'page-icon' && page && <EmojiPicker key={page.id} value={page.emoji} close={() => setOverlay(null)} save={emoji => { patchPage(page.id, { emoji }); setOverlay(null) }} />}
     {overlay === 'delete-workspace' && editedWorkspace && <Dialog title="Delete workspace" close={() => setOverlay(null)}>
       <div className="editor"><p>Delete {editedWorkspace.name} and its pages and tasks from this workspace?</p>
