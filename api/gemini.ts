@@ -3,11 +3,18 @@ import { GoogleGenAI, Type } from '@google/genai'
 type Action = 'breakdown' | 'parse_task' | 'voice_command'
 export default async function handler(req: { method?: string; body?: unknown }, res: { status: (code: number) => { json: (body: unknown) => void } }) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
+  const origin = (req as { headers?: Record<string, string> }).headers?.origin
+  if (origin && !origin.endsWith('.vercel.app') && !origin.includes('localhost')) return res.status(403).json({ error: 'Origin not allowed.' })
   const key = process.env.GEMINI_API_KEY
   if (!key) return res.status(503).json({ error: 'AI service is not configured.' })
   try {
-    const body = (typeof req.body === 'string' ? JSON.parse(req.body) : req.body) as { action?: Action; payload?: Record<string, unknown> }
+    const raw = typeof req.body === 'string' ? req.body : JSON.stringify(req.body ?? {})
+    if (raw.length > 24_000) return res.status(413).json({ error: 'Request is too large.' })
+    const body = JSON.parse(raw) as { action?: Action; payload?: Record<string, unknown> }
     if (body.action !== 'breakdown' && body.action !== 'parse_task' && body.action !== 'voice_command') return res.status(400).json({ error: 'Invalid action.' })
+    const payload = body.payload ?? {}
+    const text = String(payload.title ?? payload.input ?? payload.transcript ?? payload.description ?? '')
+    if (text.length > 4000) return res.status(422).json({ error: 'Text input is too long.' })
     const ai = new GoogleGenAI({ apiKey: key })
     const schema = body.action === 'breakdown'
       ? { type: Type.OBJECT, properties: { subtasks: { type: Type.ARRAY, items: { type: Type.STRING } } }, required: ['subtasks'] }
