@@ -1096,6 +1096,7 @@ button:not(:disabled):active{transform:scale(.975)}
 }
 /* Keep animated wallpapers visually behind crisp, high-contrast app surfaces. */
 .background-scrim{position:fixed;inset:0;z-index:-1;pointer-events:none;background:rgb(255 255 255 / .72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.glyph-background{opacity:.12}
 :root[data-theme="dark"] .background-scrim{background:rgb(0 0 0 / .35);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
 .sidebar,.topbar{background:rgb(255 255 255 / .92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-color:rgb(0 0 0 / .08)}
 .task-card{background:#fff;border-color:rgb(0 0 0 / .08)}
