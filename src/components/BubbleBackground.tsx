@@ -1,0 +1,1 @@
+export default function BubbleBackground({ preset }: { preset: string }) { return preset === 'none' ? null : <div className={`bubble-background bubble-${preset}`} aria-hidden="true"><i/><i/><i/><i/></div> }

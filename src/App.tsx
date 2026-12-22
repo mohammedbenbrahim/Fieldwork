@@ -24,6 +24,7 @@ import TaskDrawer from './components/TaskDrawer'
 import TaskViews from './components/TaskViews'
 const Assistant = lazy(() => import('./components/Assistant'))
 const SettingsPanel = lazy(() => import('./components/SettingsPanel'))
+import BubbleBackground from './components/BubbleBackground'
 import { useDatabase } from './hooks/useDatabase'
 import { tagColors as colorOptions, statuses, type Database, type Page, type Priority, type SmartView, type Status, type TagColor, type Task, type View, type Workspace } from './types'
 import { backupLimit, clearDemo, dateKey, id, moveTask, newPage, newTask, parseBackup } from './utils/data'
@@ -46,6 +47,7 @@ export default function App() {
   const sync = useCloudSync(database, setDatabase, !warning)
   const install = useInstallPrompt()
   const [authUser, setAuthUser] = useState<import('@supabase/supabase-js').User | null>(null)
+  const [bubblePreset, setBubblePreset] = useState(() => localStorage.getItem('fieldwork-bubble') || 'none')
   const [avatarError, setAvatarError] = useState(false)
   const [notifications, setNotifications] = useState(() => localStorage.getItem('fieldwork-notifications') === 'true')
   const [digestTime, setDigestTime] = useState(() => localStorage.getItem('fieldwork-digest-time') || '')
@@ -448,7 +450,7 @@ export default function App() {
 
   const editing = overlay === 'edit-page'
   const pageForm = editing || overlay === 'new-page'
-  return <div className="app">
+  return <><BubbleBackground preset={bubblePreset} /><div className="app">
     {mobile && <button className={'mobile-backdrop' + (sidebar ? ' open' : '')} tabIndex={-1} aria-label="Close navigation" onClick={() => setSidebar(false)} />}
     <div ref={sidebarRef} id="workspace-sidebar" className="sidebar-shell" inert={!sidebar}><Sidebar key={workspace.id} tags={knownTags} colors={tagColors} activeTag={workspaceTag}
       favorite={item => setDatabase(data => ({ ...data, pages: data.pages.map(p => p.id === item.id ? { ...p, favorite: !p.favorite } : p) }))}
@@ -547,7 +549,7 @@ export default function App() {
       history.replaceState(null, '', url)
       setOverlay(null)
     }}><div className="settings"><AccountSettings sync={sync} /><CloudSettings sync={sync} /></div></Dialog>}
-    {overlay === 'settings' && <Dialog title="Workspace settings" close={() => setOverlay(null)}><Suspense fallback={<p>Loading settings…</p>}><SettingsPanel sync={sync} database={database} setDatabase={data => setDatabase(data)} close={() => setOverlay(null)} /></Suspense></Dialog>}
+    {overlay === 'settings' && <Dialog title="Workspace settings" close={() => setOverlay(null)}><Suspense fallback={<p>Loading settings…</p>}><SettingsPanel sync={sync} database={database} setDatabase={data => setDatabase(data)} bubblePreset={bubblePreset} setBubblePreset={value => { setBubblePreset(value); localStorage.setItem('fieldwork-bubble', value) }} close={() => setOverlay(null)} /></Suspense></Dialog>}
     {overlay === 'page-icon' && page && <EmojiPicker key={page.id} value={page.emoji} close={() => setOverlay(null)} save={emoji => { patchPage(page.id, { emoji }); setOverlay(null) }} />}
     {overlay === 'delete-workspace' && editedWorkspace && <Dialog title="Delete workspace" close={() => setOverlay(null)}>
       <div className="editor"><p>Delete {editedWorkspace.name} and its pages and tasks from this workspace?</p>
@@ -564,5 +566,5 @@ export default function App() {
         <div className="dialog-actions"><button type="button" className="button secondary" onClick={() => setOverlay(null)}>Cancel</button><button className="button primary">{editing || overlay === 'rename-workspace' ? 'Save changes' : 'Create'}</button></div>
       </form>
     </Dialog>}
-  </div>
+  </div></>
 }
