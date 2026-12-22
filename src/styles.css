@@ -21,6 +21,10 @@ button { cursor: pointer; }
 button:disabled { opacity: .5; cursor: default; }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid #8ca75e; outline-offset: 2px; }
 input, textarea, select { min-width: 0; color: var(--text); }
+
+/* Linear-inspired neutral surfaces */
+:root[data-theme="light"] { --bg: #fff; --sidebar: #f7f7f8; --panel: #fff; --card: #fff; --hover: #fafafa; --line: #e5e7eb; --text: #111827; --muted: #6b7280; --faint: #9ca3af; --accent: #059669; --selected: #ecfdf5; --done: #047857; }
+:root[data-theme="dark"] { --bg: #0b0d0e; --sidebar: #111315; --panel: #16181a; --card: #16181a; --hover: #1d2023; --line: rgb(255 255 255 / .08); --text: #f3f4f6; --muted: #9ca3af; --faint: #6b7280; --accent: #10b981; --selected: rgb(16 185 129 / .12); --done: #34d399; }
 input::placeholder, textarea::placeholder { color: var(--faint); }
 .app { display: flex; min-height: 100dvh; }
 main { min-width: 0; min-height: 100dvh; flex: 1; }
@@ -997,3 +1001,5 @@ html,body{min-height:100vh}.assistant-robot{display:inline-flex;align-items:cent
 @media (width < 768px){.settings-panel{width:calc(100vw - 16px);height:85dvh;flex-direction:column}.settings-tabs{width:100%;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}.settings-tabs button{white-space:nowrap}.settings-body{padding:16px}}
 .dialog:has(.settings-panel){width:min(860px,92vw);max-width:860px;height:min(580px,85vh);padding:0}.settings-pane{flex:1;min-width:0;overflow:hidden}.settings-body{flex:1;min-width:0;overflow-y:auto;overflow-x:hidden}.settings-body .settings{min-width:0}
 .settings-pane{background:var(--glass-strong);width:100%;margin:0}.settings-panel{background:var(--glass-strong)}
+/* Neutral theme finishing overrides */
+body{background:var(--bg)}.topbar{margin:0;border-radius:0;border-width:0 0 1px;background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}.task-card{border-color:var(--line)}.card-meta .capture-pill,.card-meta .date-badge,.card-meta .duration,.card-meta button{border:0;background:color-mix(in srgb,var(--muted) 10%,transparent);box-shadow:none}
