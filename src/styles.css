@@ -1032,7 +1032,7 @@ body{background:var(--bg)}.topbar{margin:0;border-radius:0;border-width:0 0 1px;
 @media (width < 768px){dialog.dialog:has(.settings-panel){inset-inline:0!important;box-sizing:border-box!important;transform:translate3d(0,0,0)!important}.settings-tabs{touch-action:pan-x;overscroll-behavior-inline:contain;padding-right:24px}.settings-tabs button{display:block;min-width:max-content}}
 /* Mobile settings is a true full-screen surface on every phone size. */
 @media (width < 768px){
-  .mobile-brand{display:none}
+ .mobile-brand{display:none}
   dialog.dialog:has(.settings-panel){inset:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;overflow:hidden!important}
   dialog.dialog:has(.settings-panel)::backdrop{inset:0!important;width:100vw;height:100dvh;background:rgb(0 0 0 / .48);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
   .settings-panel{width:100vw!important;height:100dvh!important;max-width:none!important;border:0!important;border-radius:0!important;display:flex;flex-direction:column;overflow:hidden;padding-top:env(safe-area-inset-top)}
@@ -1050,6 +1050,7 @@ body{background:var(--bg)}.topbar{margin:0;border-radius:0;border-width:0 0 1px;
 .bubble-background{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}.bubble-background i{position:absolute;width:35vw;height:35vw;border-radius:50%;filter:blur(40px);opacity:.2;animation:bubble-drift 16s ease-in-out infinite alternate}.bubble-emerald i{background:#10b981}.bubble-ocean i{background:#3b82f6}.bubble-violet i{background:#8b5cf6}.bubble-sunset i{background:#f43f5e}.bubble-mono i{background:#64748b}.bubble-background i:nth-child(1){left:5%;top:10%}.bubble-background i:nth-child(2){right:8%;top:20%;animation-delay:-4s}.bubble-background i:nth-child(3){left:30%;bottom:4%;animation-delay:-8s}.bubble-background i:nth-child(4){right:25%;bottom:18%;animation-delay:-12s}@keyframes bubble-drift{to{transform:translate3d(4vw,2vh,0) scale(1.12)}}.bubble-presets{padding:14px 0;border-bottom:1px solid var(--line)}.bubble-presets>div{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.bubble-presets button{padding:8px 10px;border:1px solid var(--line);border-radius:9px;text-transform:capitalize}.bubble-presets button.active{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
 @media(prefers-reduced-motion:reduce){.bubble-background i{animation:none}}
 /* Fluid interaction polish: short, composited transitions throughout the workspace. */
+.mobile-brand{display:none}
 button,.page-row,.nav-item,.sidebar-footer button,.mobile-tabs,.task-card,.lane,.assistant-fab,.dialog,.settings-tabs button,.settings-body section{transition:transform .18s ease,opacity .18s ease,background-color .18s ease,border-color .18s ease,box-shadow .18s ease,color .18s ease}
 button:not(:disabled):active{transform:scale(.975)}
 .page-row:hover,.nav-item:hover{transform:translateX(2px)}
