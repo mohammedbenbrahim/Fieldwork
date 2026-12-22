@@ -1076,7 +1076,11 @@ button:not(:disabled):active{transform:scale(.975)}
   .sidebar .sidebar-footer{flex:0 0 auto;padding:8px 0 0;border-top:1px solid var(--line)}
   .sidebar .sidebar-footer button{min-height:38px;padding-block:6px}
   .sidebar .page-row .grip,.sidebar .page-row .drag-handle{display:none!important}
+  .sidebar .page-row .nav-star,.sidebar .page-row .child-add{display:none!important}
   .sidebar .page-row>span,.sidebar .nav-tag>span{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sidebar .page-link{justify-content:flex-start;text-align:left;min-width:0;flex:1}
+  .sidebar .nav-tag{justify-content:flex-start;text-align:left}
+  .sidebar .nav-tag>span{display:block;text-align:left}
 }
 @media (width < 768px){
   .topbar .breadcrumb{display:none}
