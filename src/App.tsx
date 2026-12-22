@@ -507,7 +507,7 @@ export default function App() {
         </> : <section className="empty"><FolderOpen size={32} /><h1>{workspace.name}</h1><p>Create a page to start organizing your tasks.</p><button className="button primary" onClick={() => addPage()}><Plus size={17} /> New page</button></section>}
       </div>
       {mobile && <nav className="mobile-tabs" aria-label="Workspace shortcuts">
-        {!smart && page && views.map(({ id, name, Icon }) => <button key={id} data-view={id} aria-pressed={view === id} onClick={() => setView(id)}>{view === id && <span className="view-pill" aria-hidden="true" />}<Icon size={20} /><span>{id === 'table' ? 'List' : name}</span></button>)}
+        {views.map(({ id, name, Icon }) => <button key={id} data-view={id} aria-pressed={view === id} onClick={() => setView(id)}>{view === id && <span className="view-pill" aria-hidden="true" />}<Icon size={20} /><span>{id === 'table' ? 'List' : name}</span></button>)}
         {smart && <><button aria-pressed={smart === 'today'} onClick={() => openSmart('today')}><Sunrise size={20}/><span>Today</span></button>
           <button aria-pressed={smart === 'upcoming'} onClick={() => openSmart('upcoming')}><CalendarDays size={20}/><span>Upcoming</span></button></>}
         <button aria-pressed={overlay === 'settings'} onClick={openSettings}><Settings size={20} /><span>Settings</span></button>
