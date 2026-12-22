@@ -1063,6 +1063,20 @@ button:not(:disabled):active{transform:scale(.975)}
 @keyframes fieldwork-content-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @keyframes fieldwork-tab-in{from{transform:scale(.97)}to{transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){button,.page-row,.nav-item,.sidebar-footer button,.mobile-tabs,.task-card,.lane,.assistant-fab,.dialog,.settings-tabs button,.settings-body section{transition:none!important}.dialog[open],.dialog[open]::backdrop,.settings-body{animation:none!important}.page-row:hover,.nav-item:hover,.task-card:hover,.assistant-fab:hover{transform:none}}
+@media (width < 768px){
+  .topbar{position:sticky;top:0;z-index:30;height:56px;min-height:56px;box-sizing:border-box;margin:0 10px;padding:0 8px;border-radius:14px;border:1px solid var(--line);align-items:center;overflow:hidden}
+  .topbar> :is(button,.breadcrumb){min-height:44px;max-height:44px}
+  .sidebar-shell{height:100dvh;overflow:hidden}
+  .sidebar-shell .sidebar{height:100dvh;min-height:0;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;padding:calc(8px + env(safe-area-inset-top)) 12px env(safe-area-inset-bottom);gap:8px}
+  .sidebar .brand{min-height:36px;gap:8px}
+  .sidebar .workspace-select{height:38px;min-height:38px}
+  .sidebar .search-button{min-height:38px;padding-block:6px}
+  .sidebar .page-nav{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:24px}
+  .sidebar .sidebar-footer{flex:0 0 auto;padding:8px 0 0;border-top:1px solid var(--line)}
+  .sidebar .sidebar-footer button{min-height:38px;padding-block:6px}
+  .sidebar .page-row .grip,.sidebar .page-row .drag-handle{display:none!important}
+  .sidebar .page-row>span,.sidebar .nav-tag>span{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
 /* Keep animated wallpapers visually behind crisp, high-contrast app surfaces. */
 .background-scrim{position:fixed;inset:0;z-index:-1;pointer-events:none;background:rgb(255 255 255 / .72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 :root[data-theme="dark"] .background-scrim{background:rgb(0 0 0 / .35);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
