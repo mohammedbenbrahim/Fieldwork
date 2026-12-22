@@ -74,6 +74,7 @@ export default function AccountSettings({ sync, hideTitle = false }: { sync: Clo
 
   async function google() { if (!supabase || busy) return; setBusy(true); setNotice(''); const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin, scopes: 'openid email profile', queryParams: { prompt: 'select_account' } } }); if (error) setNotice('Could not continue with Google. Try again shortly.'); setBusy(false) }
   async function resetPassword() { if (!supabase || !email.trim()) { setNotice('Enter your email address first.'); return }; setBusy(true); const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin }); setNotice(error ? 'Could not send a reset email.' : 'Check your email for a password reset link.'); setBusy(false) }
+  async function resendCode() { if (!supabase || !sentTo) return; setBusy(true); setNotice(''); const { error } = await supabase.auth.signInWithOtp({ email: sentTo, options: { shouldCreateUser: true } }); setNotice(error ? 'Could not resend the code. Please wait a moment and try again.' : 'A new sign-in code was sent. Check your inbox and spam folder.'); setBusy(false) }
   if (!supabase) return <section>{!hideTitle && <h3>Account</h3>}<p>Email sign-in is unavailable on this version of Fieldwork. Your workspace is saved on this device.</p></section>
   return <section>
     {!hideTitle && <h3>Account</h3>}
@@ -98,7 +99,7 @@ export default function AccountSettings({ sync, hideTitle = false }: { sync: Clo
         <label htmlFor="account-otp">Code sent to {sentTo}</label>
         <div className="sync-code"><input id="account-otp" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6,10}" required value={token} onChange={event => setToken(event.target.value)} />
           <button className="button primary" disabled={busy}>Verify code</button></div>
-        <button type="button" className="button secondary" disabled={busy} onClick={() => { setSentTo(''); setToken(''); setNotice('') }}>Change email or request a new code</button>
+        <div className="auth-code-actions"><button type="button" className="button secondary" disabled={busy} onClick={() => void resendCode()}>Resend code</button><button type="button" className="button secondary" disabled={busy} onClick={() => { setSentTo(''); setToken(''); setNotice('') }}>Change email</button></div>
       </> : <>
         <label htmlFor="account-email">Email address</label>
         <input id="account-email" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} />
