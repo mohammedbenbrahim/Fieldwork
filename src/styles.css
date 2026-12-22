@@ -1032,6 +1032,7 @@ body{background:var(--bg)}.topbar{margin:0;border-radius:0;border-width:0 0 1px;
 @media (width < 768px){dialog.dialog:has(.settings-panel){inset-inline:0!important;box-sizing:border-box!important;transform:translate3d(0,0,0)!important}.settings-tabs{touch-action:pan-x;overscroll-behavior-inline:contain;padding-right:24px}.settings-tabs button{display:block;min-width:max-content}}
 /* Mobile settings is a true full-screen surface on every phone size. */
 @media (width < 768px){
+  .mobile-brand{display:none}
   dialog.dialog:has(.settings-panel){inset:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;overflow:hidden!important}
   dialog.dialog:has(.settings-panel)::backdrop{inset:0!important;width:100vw;height:100dvh;background:rgb(0 0 0 / .48);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
   .settings-panel{width:100vw!important;height:100dvh!important;max-width:none!important;border:0!important;border-radius:0!important;display:flex;flex-direction:column;overflow:hidden;padding-top:env(safe-area-inset-top)}
@@ -1076,6 +1077,16 @@ button:not(:disabled):active{transform:scale(.975)}
   .sidebar .sidebar-footer button{min-height:38px;padding-block:6px}
   .sidebar .page-row .grip,.sidebar .page-row .drag-handle{display:none!important}
   .sidebar .page-row>span,.sidebar .nav-tag>span{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+@media (width < 768px){
+  .topbar .breadcrumb{display:none}
+  .mobile-brand{display:flex;align-items:center;gap:7px;min-width:0;flex:1;overflow:hidden;white-space:nowrap}
+  .mobile-brand img{width:24px;height:24px;flex:none;border-radius:6px;background:var(--accent)}
+  .mobile-brand strong{font-size:15px;letter-spacing:-.03em;color:var(--text);flex:none}
+  .mobile-brand span{min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--muted);font-size:13px}
+  .mobile-tabs{height:64px;min-height:64px;padding:6px 8px}
+  .mobile-tabs button{height:52px;min-height:52px}
+  .mobile-tabs .mobile-quick-add{width:50px;height:50px;min-height:50px;flex-basis:50px}
 }
 /* Keep animated wallpapers visually behind crisp, high-contrast app surfaces. */
 .background-scrim{position:fixed;inset:0;z-index:-1;pointer-events:none;background:rgb(255 255 255 / .72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
