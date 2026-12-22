@@ -1024,3 +1024,11 @@ body{background:var(--bg)}.topbar{margin:0;border-radius:0;border-width:0 0 1px;
  .smart-links{gap:7px}.smart-links button{min-height:50px;padding:8px 4px;background:transparent;border:0;font-size:19px;font-weight:600}.smart-links button svg{width:21px;height:21px}.nav-section{border:0}.nav-heading{padding:18px 4px 7px;font-size:13px}.page-row,.nav-tag{min-height:42px;border:0;background:transparent;padding-block:7px}.page-link,.nav-tag{font-size:15px}.page-link span:last-child,.nav-tag span{min-width:0;overflow:hidden;mask-image:linear-gradient(to right,#000 82%,transparent 100%);-webkit-mask-image:linear-gradient(to right,#000 82%,transparent 100%)}.sidebar-footer{position:absolute;left:22px;right:22px;bottom:max(20px,env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:center;border:0;padding:0;z-index:2}.sidebar-footer button{min-height:46px;border:1px solid color-mix(in srgb,var(--line) 80%,transparent);border-radius:999px;background:color-mix(in srgb,var(--sidebar) 55%,transparent);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);padding:8px 14px}.sidebar-footer button:first-child{background:var(--accent);color:var(--ink)}
  .sidebar-shell .brand,.sidebar-shell .workspace-select,.sidebar-shell .search-button{background:transparent;border:0}.sidebar-shell .search-button{font-size:16px;padding:9px 4px}.sidebar-more,.nav-star,.child-add,.page-grip{opacity:.55}
 }
+@media (width < 768px){
+ .sidebar-shell .sidebar{background:rgb(255 255 255 / .85);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+ .smart-links button.selected,.page-row.selected{background:rgb(0 0 0 / .05);color:#111827;box-shadow:none}
+ .sidebar-footer button,.sidebar-footer button:first-child{height:44px;background:#fff;color:#1f2937;border:1px solid rgb(0 0 0 / .1);box-shadow:0 2px 8px rgb(0 0 0 / .08)}
+ :root[data-theme="dark"] .sidebar-shell .sidebar{background:rgb(11 13 14 / .85)}
+ :root[data-theme="dark"] .smart-links button.selected,:root[data-theme="dark"] .page-row.selected{background:rgb(255 255 255 / .1);color:#fff}
+ :root[data-theme="dark"] .sidebar-footer button,:root[data-theme="dark"] .sidebar-footer button:first-child{background:rgb(255 255 255 / .1);color:#fff;border-color:rgb(255 255 255 / .1);box-shadow:none}
+}
