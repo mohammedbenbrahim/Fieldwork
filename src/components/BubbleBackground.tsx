@@ -1,3 +1,7 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 const HoleBackground = lazy(() => import('./animate-ui/backgrounds/hole').then(module => ({ default: module.HoleBackground })))
-export default function BubbleBackground({ preset }: { preset: string }) { if (preset === 'none') return null; if (preset === 'hole') return <Suspense fallback={null}><HoleBackground className="bubble-background" /></Suspense>; return <div className={`bubble-background bubble-${preset}`} aria-hidden="true"><i/><i/><i/><i/></div> }
+const Glyph = lazy(() => import('./animate-ui/backgrounds/glyph').then(m => ({ default: m.GlyphBackground })))
+const Gravity = lazy(() => import('./animate-ui/backgrounds/gravity-stars').then(m => ({ default: m.GravityStarsBackground })))
+const Stars = lazy(() => import('./animate-ui/backgrounds/stars').then(m => ({ default: m.StarsBackground })))
+const Fireworks = lazy(() => import('./animate-ui/backgrounds/fireworks').then(m => ({ default: m.FireworksBackground })))
+export default function BubbleBackground({ preset }: { preset: string }) { if (preset === 'none') return null; const backgrounds: Record<string, ReactNode> = { hole: <HoleBackground className="bubble-background" />, glyph: <Glyph className="bubble-background" />, 'gravity-stars': <Gravity className="bubble-background" />, stars: <Stars className="bubble-background" />, fireworks: <Fireworks className="bubble-background" /> }; if (backgrounds[preset]) return <Suspense fallback={null}>{backgrounds[preset]}</Suspense>; return <div className={`bubble-background bubble-${preset}`} aria-hidden="true"><i/><i/><i/><i/></div> }
