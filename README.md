@@ -8,9 +8,7 @@ Fieldwork is a focused, offline-first workspace for turning projects into clear,
 
 Fieldwork is designed as a quiet command center: a persistent workspace sidebar, focused project header, and flexible Board, List, and Calendar views. The interface is responsive from desktop to iPhone-sized screens and supports installable PWA usage.
 
-![Supabase Grafana observability dashboard](docs/screenshots/grafana-supabase-dashboard.png)
-
-This Grafana view shows the production observability layer connected to the Supabase project, including CPU, memory, network, and disk metrics. Keep shared screenshots free of personal task names, email addresses, API keys, and private project identifiers.
+> Keep shared screenshots free of personal task names, email addresses, API keys, and private project identifiers.
 
 ## Why Fieldwork exists
 
