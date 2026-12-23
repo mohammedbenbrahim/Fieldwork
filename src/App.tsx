@@ -29,6 +29,7 @@ import { useDatabase } from './hooks/useDatabase'
 import { tagColors as colorOptions, statuses, type Database, type Page, type Priority, type SmartView, type Status, type TagColor, type Task, type View, type Workspace } from './types'
 import { backupLimit, clearDemo, dateKey, id, moveTask, newPage, newTask, parseBackup } from './utils/data'
 import { supabase } from './lib/supabase'
+import * as Sentry from '@sentry/react'
 
 type Overlay = 'new-tag' | 'search' | 'settings' | 'account' | 'new-task' | 'new-page' | 'edit-page' | 'new-workspace' | 'rename-workspace' | 'delete-workspace' | 'page-icon' | null
 const views = [{ id: 'table', name: 'List', Icon: List }, { id: 'board', name: 'Board', Icon: Columns3 }, { id: 'calendar', name: 'Calendar', Icon: CalendarDays }] as const
@@ -56,7 +57,7 @@ export default function App() {
   function testNotification() { if (typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification('Fieldwork', { body: "Your daily task review is ready." }) }
   const avatarUrl = authUser?.user_metadata?.avatar_url || authUser?.user_metadata?.picture || authUser?.identities?.find(item => item.provider === 'google')?.identity_data?.avatar_url || authUser?.identities?.find(item => item.provider === 'google')?.identity_data?.picture
   useEffect(() => setAvatarError(false), [avatarUrl])
-  useEffect(() => { void supabase?.auth.getSession().then(({ data }) => setAuthUser(data.session?.user ?? null)); const listener = supabase?.auth.onAuthStateChange((_event, session) => { setAuthUser(session?.user ?? null); setAvatarError(false) }); return () => listener?.data.subscription.unsubscribe() }, [])
+  useEffect(() => { void supabase?.auth.getSession().then(({ data }) => setAuthUser(data.session?.user ?? null)).catch(error => { console.warn('Unable to restore auth session; using local mode.', error); Sentry.captureException(error) }); const listener = supabase?.auth.onAuthStateChange((_event, session) => { setAuthUser(session?.user ?? null); setAvatarError(false) }); return () => listener?.data.subscription.unsubscribe() }, [])
   const [workspaceId, setWorkspaceId] = useState('')
   const [pageId, setPageId] = useState(() => new URLSearchParams(location.search).get('page') ?? '')
   const [smart, setSmart] = useState(readSmartView)

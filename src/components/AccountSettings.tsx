@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import type { User } from '@supabase/supabase-js'
 import type { CloudSync } from '../hooks/useCloudSync'
 import { accountCode, isAccountCode, supabase } from '../lib/supabase'
+import * as Sentry from '@sentry/react'
 
 export default function AccountSettings({ sync, hideTitle = false }: { sync: CloudSync; hideTitle?: boolean }) {
   const [user, setUser] = useState<User | null>(null)
@@ -18,7 +19,7 @@ export default function AccountSettings({ sync, hideTitle = false }: { sync: Clo
   const ownLink = user && sync.code === accountCode(user.id)
 
   useEffect(() => {
-    void supabase?.auth.getSession().then(({ data }) => { setUser(data.session?.user ?? null); setReady(true) })
+    void supabase?.auth.getSession().then(({ data }) => { setUser(data.session?.user ?? null); setReady(true) }).catch(error => { console.warn('Unable to restore account session.', error); Sentry.captureException(error); setUser(null); setReady(true) })
     const listener = supabase?.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null)
       setReady(true)

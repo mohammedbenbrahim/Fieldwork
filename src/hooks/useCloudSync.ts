@@ -3,9 +3,13 @@ import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateA
 import { accountCode, cloudConfigured, createCode, fingerprint, isAccountCode, supabase, syncWorkspace, validCode, type Snapshot } from '../lib/supabase'
 import type { Database } from '../types'
 import { saveLocalDatabase } from './useDatabase'
+import * as Sentry from '@sentry/react'
 
 interface Pairing { code: string; revision: string; baseline: string }
 const storageKey = 'fieldwork-sync-v1'
+const retryKey = 'fieldwork-sync-retry-v1'
+type RetryEntry = { queuedAt: string; database: Database }
+function enqueueRetry(database: Database) { try { localStorage.setItem(retryKey, JSON.stringify({ queuedAt: new Date().toISOString(), database })) } catch { /* local storage failure is handled by the normal sync status */ } }
 
 function readPairing(): Pairing | null {
   try {
@@ -60,7 +64,7 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
         hydrated.current = true; setSynced(true)
       } catch { setMessage('Cloud workspace could not be loaded. Local data is safe.') } finally { setUpdating(false) }
     }
-    void supabase?.auth.getSession().then(({ data }) => { if (data.session) void load(data.session.user.id) })
+    void supabase?.auth.getSession().then(({ data }) => { if (data.session) void load(data.session.user.id) }).catch(error => { console.warn('Unable to restore cloud session; staying local.', error); Sentry.captureException(error); setMessage('Cloud session unavailable. Local changes are safe.') })
     const listener = supabase?.auth.onAuthStateChange((_event, session) => { if (session) void load(session.user.id); else { cloudUser.current = ''; hydrated.current = false; setSignedInAccount(''); setSynced(false) } })
     return () => listener?.data.subscription.unsubscribe()
   }, [])
@@ -86,10 +90,26 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
       const { error } = await client.from('user_workspaces').upsert({ user_id: cloudUser.current, data: { ...database, lastModified: new Date().toISOString() }, updated_at: new Date().toISOString() })
       setUpdating(false)
       if (!error) { acknowledged.current = database; setSynced(true) }
-      else setMessage('Cloud save failed. Local changes are kept.')
+      else { enqueueRetry(database); setMessage('Cloud save failed. Local changes are kept.') }
     }, 1000)
     return () => window.clearTimeout(timer)
   }, [database])
+  useEffect(() => {
+    if (!supabase) return
+    const client = supabase
+    const flush = async () => {
+      if (!cloudUser.current || !hydrated.current || !navigator.onLine) return
+      try {
+        const queued = JSON.parse(localStorage.getItem(retryKey) ?? 'null') as RetryEntry | null
+        if (!queued || new Date(queued.queuedAt).getTime() < Date.now() - 24 * 60 * 60 * 1000) return
+        const { error } = await client.from('user_workspaces').upsert({ user_id: cloudUser.current, data: queued.database, updated_at: new Date().toISOString() })
+        if (!error) localStorage.removeItem(retryKey)
+      } catch (error) { Sentry.captureException(error) }
+    }
+    window.addEventListener('online', flush)
+    void flush()
+    return () => window.removeEventListener('online', flush)
+  }, [signedInAccount])
 
   function setPairing(value: Pairing | null) {
     pairing.current = value
