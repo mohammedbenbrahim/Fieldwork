@@ -1,70 +1,166 @@
 # Fieldwork
 
-Fieldwork is a browser-local task workspace with Kanban, table, and calendar views. Create workspaces and nested project pages, then manage tasks, checklists, due dates, tags, and Markdown notes.
+Fieldwork is a focused, offline-first workspace for turning projects into clear, actionable work. It combines nested project pages, task planning, Kanban, list and calendar views, smart filtering, focus timers, and an AI voice assistant in one fast browser app.
 
-## Local development
+> A calm task system for planning, organizing, and shipping meaningful work.
 
-Use Node.js 22.12 or newer.
+## Why Fieldwork exists
 
-```sh
+Most task tools separate notes, projects, and execution across multiple screens. Fieldwork brings those pieces together in a workspace that remains useful without an internet connection:
+
+- Organize workspaces, folders, nested pages, favorites, recent pages, and tags.
+- Manage tasks with priorities, due dates, subtasks, notes, timers, and drag-and-drop ordering.
+- Switch between Board, List, and Calendar views without losing context.
+- Use natural language, Gemini-powered task breakdowns, and browser voice input to create work faster.
+- Keep working locally, then optionally synchronize safely to Supabase when signed in.
+- Install it as a PWA and continue working offline.
+
+## Highlights
+
+### Workspace and project organization
+
+- Nested project pages and folders
+- Favorites, recent pages, tags, and sidebar search
+- Inline rename, duplicate, delete, pin, and reorder actions
+- Light, dark, and system appearance modes
+- Accent themes and animated background presets
+
+### Task management
+
+- Kanban columns: To Do, In Progress, and Done
+- List/table and calendar views
+- Pointer- and touch-friendly drag and drop
+- Reordering inside a column and moving tasks between columns
+- Priority, due dates, tags, subtasks, notes, and focus timers
+- Overdue highlighting and completed-task styling
+- JSON, CSV, Markdown, and Chrome bookmark exports
+
+### AI and voice workflows
+
+- **Ask Fieldwork** assistant drawer
+- Browser Web Speech API voice input
+- Gemini natural-language task parsing
+- Gemini task breakdown into actionable subtasks
+- AI-created tasks with folder, priority, date, and subtasks
+
+### Offline-first synchronization
+
+- Instant localStorage persistence
+- Account-scoped local caches
+- Optional Supabase Auth with Google, email/password, and email-code login
+- Debounced cloud snapshots and safe conflict-aware reconciliation
+- PWA install prompt and service-worker caching
+
+## Technology stack
+
+| Area | Technology |
+| --- | --- |
+| UI | React 19, TypeScript, Vite |
+| Styling | Tailwind CSS 4, CSS variables, responsive CSS |
+| Motion | Motion, Animate UI, GSAP |
+| Icons | Lucide React |
+| AI | Google Gemini through a Vercel serverless proxy |
+| Authentication and sync | Supabase Auth and PostgreSQL |
+| Offline support | Vite PWA, Workbox, service worker |
+| Hosting | Vercel |
+
+## Run locally
+
+### Requirements
+
+- Node.js `22.12+`
+- npm
+
+### Install and start
+
+```bash
+git clone https://github.com/mohammedbenbrahim/Fieldwork.git
+cd Fieldwork
 npm ci
 npm run dev
+```
+
+Open the local URL printed by Vite.
+
+### Validate the project
+
+```bash
 npm run build
+npm test
 ```
 
-Open the Local URL printed by Vite. Press Cmd/Ctrl + K to search across workspaces. Drag a card to move it between lanes or drag the grip on a table row to reorder it. On touch devices, hold a card for 230 ms before dragging. Move immediately to scroll or swipe. With a card title focused, use Alt + Left or Right to switch columns and Alt + Up or Down to reorder. Press Escape to cancel a drag. A drop immediately saves the new task array order and status.
+To test the production build and PWA behavior locally:
 
-Use the sidebar to browse the current workspace. Notes shows tasks with notes, Events lists dated tasks, and Calendar includes unscheduled work. Star a page to pin it. Favorites sync with workspace data. Recent pages and collapsed sections are per-device preferences.
-
-Settings includes JSON export, backup restoration, and sample data removal. Data is saved per browser profile and site origin. Export a backup from one browser or origin and import it into another to transfer data.
-
-## Vercel
-
-```sh
-npx --yes vercel login
-npx --yes vercel deploy --prod
+```bash
+npm run build
+npm run preview
 ```
 
-The Vite build outputs to `dist`. The included Vercel configuration routes direct page requests to the SPA entry point. Local mode needs no database or environment variables. Production navigation uses a network-first public shell with an offline fallback. Hashed bundles and build icons use a bounded cache-first store. Auth, API responses, and workspace snapshots are excluded from the worker cache. Test offline behavior with a production build after the first successful online load.
+## Environment variables
 
-## Source layout
+Fieldwork works locally without external services. Copy the example file when enabling optional integrations:
 
-- `src/components` contains the view, navigation, and editor components.
-- `src/types` defines the persisted schema.
-- `src/hooks/useDatabase.ts` owns browser persistence and theme application.
-- `src/utils/data.ts` defines demo data, backup validation, and task ordering.
-
-## Install Fieldwork
-
-On supported Chromium browsers, open Settings and choose **Install App** when offered. On iPhone or iPad, open Fieldwork in Safari, tap **Share**, and choose **Add to Home Screen**. Visit the app online once so its service worker can cache the app for offline use. Use the production site or `npm run build && npm run preview` to test installation and offline loading.
-
-## Enable optional Supabase sync
-
-Fieldwork stores complete JSON snapshots, including pages, tasks, and subtasks, in two owner-scoped tables. **Before upgrading**, export a JSON backup on each device, especially if you use a legacy sync code or have pending edits.
-
-1. Run both `supabase-accounts.sql` and `supabase-schema.sql` as the project owner. Both scripts are repeatable. Direct deletes are disabled. The SQL functions run with caller privileges.
-2. Set `VITE_SUPABASE_URL` to the HTTPS project origin and `VITE_SUPABASE_ANON_KEY` to a publishable key or legacy public anon key. Keep private keys out of browser configuration. Redeploy after changing variables.
-3. Enable email accounts below. To use a private code, sign in with the same account on every device. In Account, open **Advanced / Legacy sync code** to generate a code or link another device. Linking replaces its workspace.
-
-### Existing code-only rows
-
-The upgrade preserves legacy rows with a null owner and denies access to them. To start fresh with a trusted local copy, disconnect the old pairing, sign in and enable account sync. If the cloud row is the only copy, the project administrator must independently verify the owner and assign their Auth UUID to that specific `workspaces_sync.owner_id` before reconnecting. Never assign all unowned rows to the first user who signs in.
-
-Local edits save after 350 ms or on page hide. Cloud writes wait 500 ms after edits. Active clients also reconcile on focus, reconnect and every 30 seconds. When revisions conflict, export a backup before choosing either snapshot. Sign-out clears local workspace data, navigation history, sync pairing and timer state, including unsynced edits. Browser storage is not encrypted.
-
-## Enable email accounts
-
-1. Apply both scripts described above.
-2. In Supabase Auth, enable the Email provider and new user sign-ups. In **Email Templates**, set both **Confirm signup** and **Magic Link** bodies to include the one-time token (for example, `<p>Your Fieldwork sign-in code is <strong>{{ .Token }}</strong>.</p>`). This lets an installed app verify the code without opening a different browser.
-3. Configure Supabase custom SMTP for addresses outside your Supabase team and production email delivery.
-4. On the device with the tasks to keep, open **Settings → Account**, send a code to your email, verify it, and enable account sync. If the device is linked by private code, disconnect that link first. Disconnecting preserves the local copy. Sign in with the same email on each other device, enable account sync there, and select **Use cloud copy**.
-
-## Regression checks
-
-Run `npm test` for backup validation, URL handling, task moves and simulated browser session cleanup. Run `npm run build` for type checks and the installable app.
-
-For policy checks, use a **new disposable local PostgreSQL database**. The fixture creates test roles and a mock Auth schema. Never run the fixture against a Supabase project.
-
-```sh
-psql -v ON_ERROR_STOP=1 -d fieldwork_test -f tests/local-auth-fixture.sql -f supabase-schema.sql -f supabase-accounts.sql -f tests/rls.sql
+```bash
+cp .env.example .env.local
 ```
+
+```env
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=your-public-anon-key
+GEMINI_API_KEY=your-server-side-gemini-key
+GEMINI_MODEL=gemini-3.8-flash
+```
+
+`GEMINI_API_KEY` must only be configured as a server-side Vercel environment variable. Never prefix it with `VITE_` and never commit a real key.
+
+## Supabase setup
+
+Supabase is optional. To enable account sync:
+
+1. Create a Supabase project and enable the desired Auth providers.
+2. Run `supabase-schema.sql` and `supabase-accounts.sql` in the Supabase SQL Editor.
+3. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to your local or Vercel environment.
+4. Restart the dev server or redeploy.
+
+The app keeps local data available when Supabase is unavailable. Export a JSON backup before migrating data between browsers or accounts.
+
+## Gemini setup
+
+The frontend calls `/api/gemini`; the API key is never bundled into the browser. Configure `GEMINI_API_KEY` and optionally `GEMINI_MODEL` in Vercel, then redeploy. The assistant supports task parsing, task breakdown, and voice commands.
+
+## Deploy to Vercel
+
+```bash
+npx vercel login
+npx vercel deploy --prod
+```
+
+Or import the repository in Vercel and set environment variables in **Project Settings → Environment Variables**. Vite outputs the production app to `dist`, while `api/` contains serverless functions.
+
+## Useful shortcuts
+
+- `Cmd/Ctrl + K` — open search and command palette
+- `Cmd/Ctrl + J` — open or close Ask Fieldwork
+- `Escape` — close dialogs, menus, or cancel an interaction
+- Drag a task card — move or reorder work
+- Hold on touch devices — begin a mobile drag
+
+## Project structure
+
+```text
+api/                 Vercel serverless API routes
+src/components/      Workspace, sidebar, task, settings, and AI UI
+src/hooks/           Persistence, sync, timers, and interaction hooks
+src/lib/             Supabase, Gemini, and shared client utilities
+src/utils/           Backup validation, data migration, and helpers
+src/styles.css       Theme tokens, responsive layout, and animations
+supabase-*.sql       Database schema, auth sync, and RLS setup
+```
+
+## Resume-ready summary
+
+Fieldwork is a production-oriented React/TypeScript productivity workspace demonstrating offline-first state management, responsive mobile UX, accessible drag-and-drop interactions, Supabase authentication and synchronization, PWA caching, server-side Gemini integration, and polished motion design.
+
+## License
+
+This project is maintained as a personal portfolio project. Add a license file before distributing it as an open-source package.
