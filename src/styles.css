@@ -1051,6 +1051,7 @@ body{background:var(--bg)}.topbar{margin:0;border-radius:0;border-width:0 0 1px;
 @media(prefers-reduced-motion:reduce){.bubble-background i{animation:none}}
 /* Fluid interaction polish: short, composited transitions throughout the workspace. */
 .mobile-brand{display:none}
+.error-fallback{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg);color:var(--text);text-align:center}.error-fallback>div{max-width:380px;padding:28px;border:1px solid var(--line);border-radius:20px;background:var(--panel);box-shadow:var(--depth)}.error-fallback h1{margin:0 0 8px;font-size:22px}.error-fallback p{color:var(--muted);margin:0 0 18px}
 button,.page-row,.nav-item,.sidebar-footer button,.mobile-tabs,.task-card,.lane,.assistant-fab,.dialog,.settings-tabs button,.settings-body section{transition:transform .18s ease,opacity .18s ease,background-color .18s ease,border-color .18s ease,box-shadow .18s ease,color .18s ease}
 button:not(:disabled):active{transform:scale(.975)}
 .page-row:hover,.nav-item:hover{transform:translateX(2px)}
