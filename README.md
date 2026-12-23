@@ -4,6 +4,14 @@ Fieldwork is a focused, offline-first workspace for turning projects into clear,
 
 > A calm task system for planning, organizing, and shipping meaningful work.
 
+## Product preview
+
+Fieldwork is designed as a quiet command center: a persistent workspace sidebar, focused project header, and flexible Board, List, and Calendar views. The interface is responsive from desktop to iPhone-sized screens and supports installable PWA usage.
+
+![Fieldwork app icon](public/icon-512.png)
+
+> Add a current dashboard screenshot to `docs/screenshots/fieldwork-dashboard.png` and reference it here when publishing a portfolio case study. Keep screenshots free of personal task names, email addresses, API keys, and private project identifiers.
+
 ## Why Fieldwork exists
 
 Most task tools separate notes, projects, and execution across multiple screens. Fieldwork brings those pieces together in a workspace that remains useful without an internet connection:
@@ -50,6 +58,13 @@ Most task tools separate notes, projects, and execution across multiple screens.
 - Optional Supabase Auth with Google, email/password, and email-code login
 - Debounced cloud snapshots and safe conflict-aware reconciliation
 - PWA install prompt and service-worker caching
+
+### Production observability
+
+- Vercel Speed Insights and Analytics mounted at the application root
+- Optional Sentry error monitoring through `VITE_SENTRY_DSN`
+- Supabase/Grafana Cloud dashboards for database and infrastructure metrics
+- GitHub Actions quality checks for build and regression tests
 
 ## Technology stack
 
@@ -136,6 +151,8 @@ npx vercel deploy --prod
 ```
 
 Or import the repository in Vercel and set environment variables in **Project Settings → Environment Variables**. Vite outputs the production app to `dist`, while `api/` contains serverless functions.
+
+For production monitoring, configure `VITE_SENTRY_DSN` only when a Sentry project is available. Vercel Speed Insights and Analytics can run without application secrets. Supabase metrics can be connected from **Supabase Dashboard → Integrations → Grafana Cloud Observability Platform**.
 
 ## Useful shortcuts
 
