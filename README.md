@@ -136,7 +136,6 @@ Responses are requested as JSON with schemas, and the endpoint validates the HTT
 
 ![Fieldwork Supabase Monitoring in Grafana Cloud](./docs/grafana-dashboard.png)
 
-> To display the real Grafana screenshot on GitHub, add it at `docs/grafana-dashboard.png`. Do not include credentials, tokens, personal data, or private project identifiers in the image.
 
 ## Roadmap
 
