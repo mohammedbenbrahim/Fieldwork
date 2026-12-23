@@ -118,7 +118,7 @@ GEMINI_MODEL=gemini-3.8-flash
 Supabase is optional. To enable account sync:
 
 1. Create a Supabase project and enable the desired Auth providers.
-2. Run `supabase-schema.sql` and `supabase-accounts.sql` in the Supabase SQL Editor.
+2. Run `supabase-schema.sql`, `supabase-accounts.sql`, and `supabase-user-workspaces.sql` in the Supabase SQL Editor.
 3. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to your local or Vercel environment.
 4. Restart the dev server or redeploy.
 
