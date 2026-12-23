@@ -55,7 +55,7 @@ export function useCloudSync(database: Database, setDatabase: Dispatch<SetStateA
       try {
         const { data, error } = await supabase.from('user_workspaces').select('data,updated_at').eq('user_id', userId).maybeSingle()
         if (error) throw error
-        if (data?.data) { const remote = data.data as Database; remoteUpdatedAt.current = data.updated_at ? new Date(data.updated_at).getTime() : Date.now(); saveLocalDatabase(remote); latest.current = remote; acknowledged.current = remote; setDatabase(remote) }
+        if (data?.data) { const remote = data.data as Database; const remoteStamp = data.updated_at ? new Date(data.updated_at).getTime() : 0; const localStamp = latest.current.lastModified ? new Date(latest.current.lastModified).getTime() : 0; remoteUpdatedAt.current = remoteStamp; if (remoteStamp >= localStamp || !latest.current.tasks.length) { saveLocalDatabase(remote); latest.current = remote; acknowledged.current = remote; setDatabase(remote) } else { await supabase.from('user_workspaces').upsert({ user_id: userId, data: latest.current, updated_at: new Date().toISOString() }); acknowledged.current = latest.current } }
         else await supabase.from('user_workspaces').upsert({ user_id: userId, data: latest.current, updated_at: new Date().toISOString() })
         hydrated.current = true; setSynced(true)
       } catch { setMessage('Cloud workspace could not be loaded. Local data is safe.') } finally { setUpdating(false) }
