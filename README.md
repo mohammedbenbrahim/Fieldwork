@@ -1,6 +1,6 @@
 # Fieldwork
 
-### Notion-style task and workspace manager for focused project execution
+### AI-powered, offline-first Notion-style task and workspace manager
 
 [![Live demo](https://img.shields.io/badge/demo-live-10b981?style=flat-square)](https://fieldwork-workspace-three.vercel.app/)
 [![React](https://img.shields.io/badge/React-19-149eca?style=flat-square&logo=react)](https://react.dev/)
@@ -8,6 +8,9 @@
 [![Vite](https://img.shields.io/badge/Vite-7-646cff?style=flat-square&logo=vite)](https://vite.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06b6d4?style=flat-square&logo=tailwindcss)](https://tailwindcss.com/)
 [![Supabase](https://img.shields.io/badge/Supabase-auth%20%2B%20sync-3ecf8e?style=flat-square&logo=supabase)](https://supabase.com/)
+[![Gemini AI](https://img.shields.io/badge/Gemini_AI-powered-4285f4?style=flat-square&logo=googlegemini)](https://ai.google.dev/gemini-api)
+[![Vercel](https://img.shields.io/badge/Vercel-deployed-000000?style=flat-square&logo=vercel)](https://vercel.com/)
+[![Grafana](https://img.shields.io/badge/Grafana%2FPrometheus-observability-f46800?style=flat-square&logo=grafana)](https://grafana.com/)
 
 Fieldwork is an offline-first workspace for organizing projects, pages, and tasks in one calm, responsive interface. It combines a Notion-inspired sidebar with Board, List, and Calendar views, optional Supabase cloud sync, and an AI assistant for natural-language task capture.
 
@@ -115,9 +118,25 @@ npm test          # run repository data/auth/RLS checks
 
 `vercel.json` supplies the SPA rewrite, security headers, immutable asset caching, and no-cache behavior for the app shell and service worker.
 
-## Observability and monitoring
+## ✨ AI Assistant
 
-`src/main.tsx` mounts Vercel Speed Insights and Analytics and initializes Sentry only when `VITE_SENTRY_DSN` is present. Supabase metrics can be connected through the Supabase Grafana Cloud integration and viewed in Grafana’s Prometheus dashboards. Keep shared dashboards free of credentials and private identifiers.
+Fieldwork routes AI work through the server-side Vercel function at `/api/gemini`, using the official `@google/genai` SDK. The assistant supports three structured actions used by the UI:
+
+- **Task breakdown:** turns a task title and description into up to five actionable subtasks.
+- **Natural-language parsing:** extracts a task title, optional priority, ISO due date, and folder from a sentence.
+- **Voice commands:** accepts browser speech-recognition text and returns structured `create_task` actions for the workspace.
+
+Responses are requested as JSON with schemas, and the endpoint validates the HTTP method, action, payload size, text length, and allowed origin before calling Gemini. Configure `GEMINI_API_KEY` and optional `GEMINI_MODEL` only as server-side environment variables in Vercel or local server tooling. Never prefix the Gemini key with `VITE_` or commit it to the repository.
+
+## 📊 Observability & Monitoring
+
+**Supabase database monitoring:** the Supabase Grafana Cloud integration exposes live Prometheus metrics for database and infrastructure health, including CPU, memory/cache/swap, disk I/O, and active connections. The repository does not fabricate or publish telemetry values; dashboards show the connected project’s current data.
+
+**Frontend monitoring:** `src/main.tsx` mounts Vercel Speed Insights and Vercel Analytics. Sentry is installed and initialized only when `VITE_SENTRY_DSN` is defined, so local development remains unaffected when it is absent.
+
+![Fieldwork Supabase Monitoring in Grafana Cloud](./docs/grafana-dashboard.png)
+
+> To display the real Grafana screenshot on GitHub, add it at `docs/grafana-dashboard.png`. Do not include credentials, tokens, personal data, or private project identifiers in the image.
 
 ## Roadmap
 
