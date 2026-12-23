@@ -1,5 +1,5 @@
 import InlineTask from './InlineTask'
-import { useState, type KeyboardEvent } from 'react'
+import { memo, useMemo, useState, type KeyboardEvent } from 'react'
 import SwipeTask, { type TaskActions } from './SwipeTask'
 import { CalendarDays, Check, ChevronLeft, ChevronRight, CircleCheck, FolderInput, GripVertical, Play, Plus, SignalHigh } from 'lucide-react'
 import { priorities, statuses, type Priority, type Status, type TagColor, type Task, type View } from '../types'
@@ -33,11 +33,12 @@ interface Props {
   filterTag: (tag: string) => void
   addInline: (title: string, status: Status, tags: string[], priority: Priority) => void
 }
-export default function TaskViews({ today, runningTaskId, filtering, tasks, view, open, add, update, drag, folder, focus, swipe, tagColors, knownTags, filterTag, addInline }: Props) {
+function TaskViews({ today, runningTaskId, filtering, tasks, view, open, add, update, drag, folder, focus, swipe, tagColors, knownTags, filterTag, addInline }: Props) {
   const [announcement, announce] = useState('')
   const [month, setMonth] = useState(() => new Date())
   const [inlineRequest, setInlineRequest] = useState<Partial<Record<Status, number>>>({})
   const target = drag.active?.target
+  const cardsByStatus = useMemo(() => statuses.reduce<Record<Status, Task[]>>((groups, status) => { groups[status] = tasks.filter(task => task.status === status); return groups }, { 'To Do': [], 'In Progress': [], Done: [] }), [tasks])
   function taskDrag(task: Task) {
     return {
       'data-drop-id': task.id,
@@ -80,7 +81,7 @@ export default function TaskViews({ today, runningTaskId, filtering, tasks, view
   }
 
   if (view === 'board') return <div className="board"><span className="sr-only" role="status">{announcement}</span>{statuses.map(status => {
-    const cards = tasks.filter(task => task.status === status)
+    const cards = cardsByStatus[status]
     const highlighted = target?.zone === 'lane' ? target.id === status : target?.zone === 'task' && cards.some(card => card.id === target.id)
     return <section className={'lane ' + (highlighted ? 'drop-target' : '')} key={status} aria-label={status} data-drop-zone="lane" data-drop-id={status}>
       <header className="lane-header"><h2 className={'status-pill ' + statusClass(status)}><span className={'status-dot ' + statusClass(status)} />{status}</h2><span className="count">{cards.length}</span><button className="icon lane-plus" data-no-drag title={'Add task in ' + status} onClick={() => setInlineRequest(requests => ({ ...requests, [status]: (requests[status] ?? 0) + 1 }))}><Plus size={16} /></button></header>
@@ -148,3 +149,5 @@ export default function TaskViews({ today, runningTaskId, filtering, tasks, view
   })}</div>
   </section>
 }
+
+export default memo(TaskViews)
